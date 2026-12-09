@@ -16,4 +16,90 @@ body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
+  color: #292d32;
+  background: #f5f6f7;
+}
+
+.login-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 32px 20px;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 40px;
+  background: #fff;
+  border: 1px solid #e7e9ec;
+  border-radius: 20px;
+  box-shadow: 0 12px 40px #22283108;
+}
+
+.success-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #f59e0b;
+  color: #292d32;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+h1 { margin: 0; font-size: 28px; font-weight: 700; line-height: 1.25; letter-spacing: -0.7px; }
+.login-description { margin: 12px 0 28px; color: #66707c; font-size: 14px; line-height: 1.65; }
+.form-field { margin-bottom: 20px; }
+label { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 600; }
+input {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid #d7dce1;
+  border-radius: 9px;
+  background: #fff;
+  font: inherit;
+  font-size: 16px;
+  transition: border-color 150ms;
+}
+input::placeholder { color: #858d97; }
+input:hover:not(:disabled) { border-color: #a6aeb8; }
+input:focus-visible, button:focus-visible { outline: 3px solid #f59e0b66; outline-offset: 3px; }
+input:focus { border-color: #f59e0b; }
+button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 28px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 9px;
+  background: #f59e0b;
+  color: #292d32;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+button:hover:not(:disabled) { background: #e99008; }
+button:disabled { cursor: not-allowed; opacity: 0.65; }
+input:disabled { background: #f5f6f7; }
+.login-error { padding: 12px; border: 1px solid #fecaca; border-radius: 9px; background: #fff5f5; color: #a12626; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.success-mark { margin-bottom: 20px; }
+.login-success .login-description { margin-bottom: 0; }
+.spinner { width: 16px; height: 16px; border: 2px solid #292d3240; border-top-color: #292d32; border-radius: 50%; animation: spin 800ms linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 480px) {
+  .login-page { padding: 24px 16px; }
+  .login-card { padding: 28px 24px; border-radius: 16px; }
+  h1 { font-size: 25px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  input { transition: none; }
+  .spinner { animation: none; }
 }

@@ -10,4 +10,34 @@ public sealed class UserRepository(CRMsystemDbContext dbContext) : IUserReposito
         dbContext.Users.AsNoTracking()
             .Where(user => user.Email == email && user.IsActive)
             .ToListAsync(cancellationToken);
+
+    public async Task<(IReadOnlyList<EmployeeAccount> Items, int TotalCount)> FindEmployeesAsync(
+        Guid companyId, string? search, UserRole? role, int page, int pageSize,
+        CancellationToken cancellationToken)
+    {
+        var query = dbContext.Users.AsNoTracking()
+            .Where(user => user.CompanyId == companyId && user.Role != UserRole.Owner);
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var escaped = search.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+            var pattern = $"%{escaped}%";
+            query = query.Where(user => EF.Functions.ILike(user.FullName, pattern, "\\")
+                || EF.Functions.ILike(user.Email, pattern, "\\"));
+        }
+
+        if (role is not null)
+            query = query.Where(user => user.Role == role);
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        if ((long)(page - 1) * pageSize >= totalCount)
+            return ([], totalCount);
+
+        var items = await query.OrderBy(user => user.FullName).ThenBy(user => user.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(user => new EmployeeAccount(user.Id, user.FullName, user.Email, user.Role, user.IsActive))
+            .ToListAsync(cancellationToken);
+
+        return (items, totalCount);
+    }
 }

@@ -19,9 +19,23 @@ builder.Services.AddDbContext<CRMsystem.Data.CRMsystemDbContext>(options =>
 builder.Services.AddAuthenticationConfiguration(builder.Configuration);
 builder.Services.AddScoped<PasswordHasher<CRMsystem.Models.User>>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IEmployeeService, EmployeeService>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddSingleton<IAccessTokenGenerator, JwtAccessTokenGenerator>();
 builder.Services.AddControllers();
+
+var frontendOrigin = builder.Configuration["Frontend_Origin"]
+    ?? (builder.Environment.IsDevelopment() ? "http://localhost:5173" : null);
+if (!string.IsNullOrWhiteSpace(frontendOrigin))
+{
+    if (!Uri.TryCreate(frontendOrigin, UriKind.Absolute, out var origin)
+        || (origin.Scheme != "https" && origin.Scheme != "http")
+        || frontendOrigin != origin.GetLeftPart(UriPartial.Authority))
+        throw new InvalidOperationException("Frontend:Origin must be an HTTP(S) origin without a path or trailing slash.");
+
+    builder.Services.AddCors(options => options.AddPolicy("Frontend", policy =>
+        policy.WithOrigins(frontendOrigin).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
+}
 
 builder.Services.AddSwaggerGen();
 
@@ -34,6 +48,8 @@ app.UseSwaggerUI(options =>
 });
 
 app.UseHttpsRedirection();
+if (!string.IsNullOrWhiteSpace(frontendOrigin))
+    app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
 
