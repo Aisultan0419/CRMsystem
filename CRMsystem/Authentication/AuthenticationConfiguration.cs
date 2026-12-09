@@ -1,0 +1,46 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+
+namespace CRMsystem;
+
+public static class AuthenticationConfiguration
+{
+    public static IServiceCollection AddAuthenticationConfiguration(
+        this IServiceCollection services, IConfiguration configuration)
+    {
+        var issuer = configuration["Jwt_Issuer"]
+            ?? throw new InvalidOperationException("Jwt:Issuer is required.");
+        var audience = configuration["Jwt_Audience"]
+            ?? throw new InvalidOperationException("Jwt:Audience is required.");
+        var secret = configuration["Jwt_Secret"]
+            ?? throw new InvalidOperationException("Jwt:Secret is required.");
+        if (string.IsNullOrWhiteSpace(issuer) || string.IsNullOrWhiteSpace(audience)
+            || Encoding.UTF8.GetByteCount(secret) < 32)
+            throw new InvalidOperationException("JWT issuer and audience must be set, and secret must be at least 32 bytes.");
+
+        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
+        {
+            options.MapInboundClaims = false;
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuerSigningKey = true,
+                RequireSignedTokens = true,
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret)),
+                ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+                ValidateIssuer = true,
+                ValidIssuer = issuer,
+                ValidateAudience = true,
+                ValidAudience = audience,
+                ValidateLifetime = true,
+                RequireExpirationTime = true,
+                ClockSkew = TimeSpan.Zero,
+                NameClaimType = JwtRegisteredClaimNames.Sub,
+                RoleClaimType = "Role"
+            };
+        });
+        services.AddAuthorization();
+        return services;
+    }
+}
