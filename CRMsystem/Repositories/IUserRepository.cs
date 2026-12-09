@@ -8,8 +8,11 @@ public interface IUserRepository
     Task<List<User>> FindActiveByEmailAsync(string email, CancellationToken cancellationToken);
 
     Task<(IReadOnlyList<EmployeeAccount> Items, int TotalCount)> FindEmployeesAsync(
-        Guid companyId, string? search, UserRole? role, int page, int pageSize,
+        Guid companyId, UserRole[] managedRoles, string? search, UserRole? role, int page, int pageSize,
         CancellationToken cancellationToken);
+
+    Task<bool> DeactivateEmployeeAsync(
+        Guid companyId, Guid employeeId, UserRole[] managedRoles, CancellationToken cancellationToken);
 }
 
 public sealed record EmployeeAccount(

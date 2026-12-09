@@ -7,9 +7,24 @@ namespace CRMsystem.Controllers;
 
 [ApiController]
 [Route("api/employees")]
-[Authorize(Roles = nameof(UserRole.Owner))]
+[Authorize(Roles = nameof(UserRole.Owner) + "," + nameof(UserRole.Manager))]
 public sealed class EmployeesController(IEmployeeService employees) : ControllerBase
 {
+    [HttpDelete("{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Deactivate(Guid id, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(User.FindFirst("CompanyId")?.Value, out var companyId))
+            return Forbid();
+
+        var callerRole = User.IsInRole(nameof(UserRole.Owner)) ? UserRole.Owner : UserRole.Manager;
+        var deactivated = await employees.DeactivateEmployeeAsync(companyId, callerRole, id, cancellationToken);
+        return deactivated ? NoContent() : NotFound();
+    }
+
     [HttpGet]
     [ProducesResponseType(typeof(EmployeesPage), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -36,8 +51,9 @@ public sealed class EmployeesController(IEmployeeService employees) : Controller
         if (!Guid.TryParse(User.FindFirst("CompanyId")?.Value, out var companyId))
             return Forbid();
 
+        var callerRole = User.IsInRole(nameof(UserRole.Owner)) ? UserRole.Owner : UserRole.Manager;
         var result = await employees.GetEmployeesAsync(
-            companyId, search, selectedRole, page is null ? 1 : int.Parse(page),
+            companyId, callerRole, search, selectedRole, page is null ? 1 : int.Parse(page),
             pageSize is null ? 10 : int.Parse(pageSize), cancellationToken);
         return Ok(result);
     }

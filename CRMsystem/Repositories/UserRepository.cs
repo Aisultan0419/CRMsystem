@@ -11,12 +11,19 @@ public sealed class UserRepository(CRMsystemDbContext dbContext) : IUserReposito
             .Where(user => user.Email == email && user.IsActive)
             .ToListAsync(cancellationToken);
 
+    public async Task<bool> DeactivateEmployeeAsync(
+        Guid companyId, Guid employeeId, UserRole[] managedRoles, CancellationToken cancellationToken) =>
+        await dbContext.Users
+            .Where(user => user.CompanyId == companyId && user.Id == employeeId
+                && managedRoles.Contains(user.Role) && user.IsActive)
+            .ExecuteUpdateAsync(update => update.SetProperty(user => user.IsActive, false), cancellationToken) == 1;
+
     public async Task<(IReadOnlyList<EmployeeAccount> Items, int TotalCount)> FindEmployeesAsync(
-        Guid companyId, string? search, UserRole? role, int page, int pageSize,
+        Guid companyId, UserRole[] managedRoles, string? search, UserRole? role, int page, int pageSize,
         CancellationToken cancellationToken)
     {
         var query = dbContext.Users.AsNoTracking()
-            .Where(user => user.CompanyId == companyId && user.Role != UserRole.Owner);
+            .Where(user => user.CompanyId == companyId && managedRoles.Contains(user.Role));
 
         if (!string.IsNullOrWhiteSpace(search))
         {
