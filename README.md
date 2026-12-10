@@ -22,9 +22,15 @@ Frontend: React/Vite (`frontend`), backend: монолит ASP.NET Core (`CRMsys
 4. Запуск: `dotnet run --project CRMsystem --launch-profile http`;
    в `frontend`: `npm install`, затем `npm run dev`. Сборка: `npm run build`.
 
+В коде вложенные ключи читаются через `:`: `Frontend:Origin` и
+`Authentication:CrossSiteCookie`. В переменных окружения .NET заменяет `__` на `:`;
+используйте `Frontend__Origin` и `Authentication__CrossSiteCookie`.
+
 Контракт: `POST /api/auth/login`, JSON `{ "email": "…", "password": "…" }`.
+Email ищется глобально после удаления пробелов по краям и приведения к нижнему регистру.
+`CompanyId` берётся из записи найденного активного пользователя и включается в JWT.
 Успех — `200` с `{ "expiresAt": "…" }` и cookie `crm_access_token`;
-неверные данные — `401`. JWT в JSON не возвращается.
+неверный email или пароль, а также неактивный аккаунт — `401`. JWT в JSON не возвращается.
 Cookie имеет `HttpOnly`, `Path=/`, `SameSite=Lax`, `Expires`, равный сроку JWT,
 и `Secure` при HTTPS. Все запросы API отправляются с `credentials: include`.
 JWT Bearer проверяет подпись, issuer, audience и срок токена из cookie.
@@ -36,3 +42,48 @@ cookie, поэтому предпочтительно размещение в п
 При TLS-терминации reverse proxy должен корректно передавать схему запроса
 и иметь настроенный доверенный forwarded headers middleware в приложении.
 Регистрация и refresh-токены не добавлены.
+
+## Создание сотрудника
+
+`POST /api/employees` доступен только авторизованным `Owner` и `Manager`.
+Тело запроса:
+
+```json
+{
+  "fullName": "Иван Иванов",
+  "email": "employee@example.com",
+  "password": "employee-password",
+  "role": "Technician"
+}
+```
+
+Все поля обязательны, `email` должен иметь формат email. Логином служит `email`;
+перед проверкой уникальности email обрезается по краям и приводится к нижнему регистру.
+`Owner` может создать `Manager`,
+`ServiceAdvisor` или `Technician`; `Manager` — только `ServiceAdvisor` или
+`Technician`. Создание `Owner` запрещено. Компания берётся из проверенного JWT;
+передача `companyId` и других неизвестных полей в JSON отклоняется с `400`.
+
+Успех — `201` с полями `id`, `fullName`, `email`, `role`, `isActive: true`.
+Пароль сохраняется только в виде хэша и вместе с хэшем не возвращается.
+Невалидные данные — `400`, отсутствие авторизации — `401`, запрещённая роль
+или отсутствующий/невалидный `CompanyId` в JWT — `403`, занятый email в любой
+компании (включая неактивные аккаунты) — `409`. Уведомления сотруднику не отправляются.
+
+## Миграции БД
+
+Примените миграции: `dotnet ef database update --project CRMsystem`.
+Перед применением `GlobalNormalizedUserEmail` проверьте дубликаты во всей базе:
+
+```sql
+SELECT lower(btrim("Email")) AS normalized_email, count(*) AS user_count,
+       array_agg("Id") AS user_ids, array_agg("CompanyId") AS company_ids
+FROM "Users"
+GROUP BY lower(btrim("Email"))
+HAVING count(*) > 1;
+```
+
+Если запрос вернул строки, разрешите конфликты адресов вручную до применения миграции.
+Миграция удаляет индекс `(CompanyId, Email)` и создаёт глобальный уникальный индекс
+по вычисляемому `NormalizedEmail = lower(btrim("Email"))` для всех аккаунтов.
+Данные пользователей миграция не меняет. База в ходе этой задачи не проверялась.

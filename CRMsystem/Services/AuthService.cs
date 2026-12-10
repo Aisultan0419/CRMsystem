@@ -22,17 +22,12 @@ public sealed class AuthService(
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrEmpty(password))
             return null;
 
-        User? authenticatedUser = null;
-        foreach (var user in await users.FindActiveByEmailAsync(email, cancellationToken))
-        {
-            if (passwordHasher.VerifyHashedPassword(user, user.PasswordHash, password) == PasswordVerificationResult.Failed)
-                continue;
-            if (authenticatedUser is not null)
-                return null;
-            authenticatedUser = user;
-        }
+        var authenticatedUser = await users.FindByEmailAsync(email, cancellationToken);
+        if (authenticatedUser is null || !authenticatedUser.IsActive)
+            return null;
 
-        if (authenticatedUser is null)
+        if (passwordHasher.VerifyHashedPassword(authenticatedUser, authenticatedUser.PasswordHash, password)
+            == PasswordVerificationResult.Failed)
             return null;
 
         var accessToken = accessTokenGenerator.Generate(authenticatedUser);

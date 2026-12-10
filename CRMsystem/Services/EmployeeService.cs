@@ -1,13 +1,22 @@
 using CRMsystem.Models;
 using CRMsystem.Repositories;
+using Microsoft.AspNetCore.Identity;
 
 namespace CRMsystem.Services;
 
 public sealed record EmployeesPage(
     IReadOnlyList<EmployeeAccount> Items, int Page, int PageSize, int TotalCount, int TotalPages);
 
+public enum CreateEmployeeStatus { Created, Forbidden, DuplicateEmail }
+
+public sealed record CreateEmployeeResult(CreateEmployeeStatus Status, EmployeeAccount? Employee = null);
+
 public interface IEmployeeService
 {
+    Task<CreateEmployeeResult> CreateEmployeeAsync(
+        Guid companyId, UserRole callerRole, string fullName, string email, string password, UserRole role,
+        CancellationToken cancellationToken);
+
     Task<EmployeesPage> GetEmployeesAsync(
         Guid companyId, UserRole callerRole, string? search, UserRole? role, int page, int pageSize,
         CancellationToken cancellationToken);
@@ -16,8 +25,33 @@ public interface IEmployeeService
         Guid companyId, UserRole callerRole, Guid employeeId, CancellationToken cancellationToken);
 }
 
-public sealed class EmployeeService(IUserRepository users) : IEmployeeService
+public sealed class EmployeeService(IUserRepository users, PasswordHasher<User> passwordHasher) : IEmployeeService
 {
+    public async Task<CreateEmployeeResult> CreateEmployeeAsync(
+        Guid companyId, UserRole callerRole, string fullName, string email, string password, UserRole role,
+        CancellationToken cancellationToken)
+    {
+        if (companyId == Guid.Empty || !GetManagedRoles(callerRole).Contains(role))
+            return new(CreateEmployeeStatus.Forbidden);
+
+        var user = new User
+        {
+            Id = Guid.NewGuid(),
+            CompanyId = companyId,
+            FullName = fullName,
+            Email = email,
+            Role = role,
+            IsActive = true
+        };
+        user.PasswordHash = passwordHasher.HashPassword(user, password);
+
+        if (!await users.TryCreateAsync(user, cancellationToken))
+            return new(CreateEmployeeStatus.DuplicateEmail);
+
+        return new(CreateEmployeeStatus.Created,
+            new EmployeeAccount(user.Id, user.FullName, user.Email, user.Role, user.IsActive));
+    }
+
     public Task<bool> DeactivateEmployeeAsync(
         Guid companyId, UserRole callerRole, Guid employeeId, CancellationToken cancellationToken) =>
         users.DeactivateEmployeeAsync(companyId, employeeId, GetManagedRoles(callerRole), cancellationToken);

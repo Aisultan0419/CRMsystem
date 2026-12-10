@@ -1,15 +1,42 @@
 using CRMsystem.Data;
 using CRMsystem.Models;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace CRMsystem.Repositories;
 
 public sealed class UserRepository(CRMsystemDbContext dbContext) : IUserRepository
 {
-    public Task<List<User>> FindActiveByEmailAsync(string email, CancellationToken cancellationToken) =>
+    public async Task<bool> TryCreateAsync(User user, CancellationToken cancellationToken)
+    {
+        user.Email = user.Email.Trim(' ');
+        var normalizedEmail = user.Email.ToLowerInvariant();
+        if (await dbContext.Users.AnyAsync(
+            existing => EF.Property<string>(existing, "NormalizedEmail") == normalizedEmail, cancellationToken))
+            return false;
+
+        dbContext.Users.Add(user);
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: "IX_Users_NormalizedEmail"
+        })
+        {
+            // The unique index also protects concurrent requests that passed the check above.
+            dbContext.Entry(user).State = EntityState.Detached;
+            return false;
+        }
+    }
+
+    public Task<User?> FindByEmailAsync(string email, CancellationToken cancellationToken) =>
         dbContext.Users.AsNoTracking()
-            .Where(user => user.Email == email && user.IsActive)
-            .ToListAsync(cancellationToken);
+            .SingleOrDefaultAsync(user => EF.Property<string>(user, "NormalizedEmail") == email.Trim(' ').ToLowerInvariant(),
+                cancellationToken);
 
     public async Task<bool> DeactivateEmployeeAsync(
         Guid companyId, Guid employeeId, UserRole[] managedRoles, CancellationToken cancellationToken) =>
