@@ -13,6 +13,13 @@ public sealed record CreateEmployeeResult(CreateEmployeeStatus Status, EmployeeA
 
 public interface IEmployeeService
 {
+    Task<bool> ActivateEmployeeAsync(
+        Guid companyId, UserRole callerRole, Guid employeeId, CancellationToken cancellationToken);
+
+    Task<EmployeeUpdateStatus> UpdateEmployeeAsync(
+        Guid companyId, UserRole callerRole, Guid employeeId, string fullName, string email,
+        UserRole role, CancellationToken cancellationToken);
+
     Task<CreateEmployeeResult> CreateEmployeeAsync(
         Guid companyId, UserRole callerRole, string fullName, string email, string password, UserRole role,
         CancellationToken cancellationToken);
@@ -27,6 +34,20 @@ public interface IEmployeeService
 
 public sealed class EmployeeService(IUserRepository users, PasswordHasher<User> passwordHasher) : IEmployeeService
 {
+    public Task<bool> ActivateEmployeeAsync(
+        Guid companyId, UserRole callerRole, Guid employeeId, CancellationToken cancellationToken) =>
+        users.ActivateEmployeeAsync(companyId, employeeId, GetManagedRoles(callerRole), cancellationToken);
+
+    public Task<EmployeeUpdateStatus> UpdateEmployeeAsync(
+        Guid companyId, UserRole callerRole, Guid employeeId, string fullName, string email,
+        UserRole role, CancellationToken cancellationToken)
+    {
+        var managedRoles = GetManagedRoles(callerRole);
+        if (companyId == Guid.Empty || !managedRoles.Contains(role))
+            return Task.FromResult(EmployeeUpdateStatus.NotFound);
+        return users.UpdateEmployeeAsync(companyId, employeeId, managedRoles, fullName, email, role, cancellationToken);
+    }
+
     public async Task<CreateEmployeeResult> CreateEmployeeAsync(
         Guid companyId, UserRole callerRole, string fullName, string email, string password, UserRole role,
         CancellationToken cancellationToken)

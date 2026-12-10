@@ -5,6 +5,13 @@ namespace CRMsystem.Repositories;
 
 public interface IUserRepository
 {
+    Task<bool> ActivateEmployeeAsync(
+        Guid companyId, Guid employeeId, UserRole[] managedRoles, CancellationToken cancellationToken);
+
+    Task<EmployeeUpdateStatus> UpdateEmployeeAsync(
+        Guid companyId, Guid employeeId, UserRole[] managedRoles, string fullName, string email,
+        UserRole role, CancellationToken cancellationToken);
+
     Task<bool> TryCreateAsync(User user, CancellationToken cancellationToken);
 
     Task<User?> FindByEmailAsync(string email, CancellationToken cancellationToken);
@@ -16,6 +23,8 @@ public interface IUserRepository
     Task<bool> DeactivateEmployeeAsync(
         Guid companyId, Guid employeeId, UserRole[] managedRoles, CancellationToken cancellationToken);
 }
+
+public enum EmployeeUpdateStatus { Updated, NotFound, DuplicateEmail }
 
 public sealed record EmployeeAccount(
     Guid Id, string FullName, string Email,

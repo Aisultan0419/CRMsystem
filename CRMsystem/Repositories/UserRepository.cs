@@ -7,6 +7,42 @@ namespace CRMsystem.Repositories;
 
 public sealed class UserRepository(CRMsystemDbContext dbContext) : IUserRepository
 {
+    public async Task<EmployeeUpdateStatus> UpdateEmployeeAsync(
+        Guid companyId, Guid employeeId, UserRole[] managedRoles, string fullName, string email,
+        UserRole role, CancellationToken cancellationToken)
+    {
+        var user = await dbContext.Users.SingleOrDefaultAsync(
+            candidate => candidate.CompanyId == companyId && candidate.Id == employeeId
+                && managedRoles.Contains(candidate.Role), cancellationToken);
+        if (user is null)
+            return EmployeeUpdateStatus.NotFound;
+
+        email = email.Trim(' ');
+        var normalizedEmail = email.ToLowerInvariant();
+        var currentNormalizedEmail = user.Email.Trim(' ').ToLowerInvariant();
+        if (normalizedEmail != currentNormalizedEmail && await dbContext.Users.AnyAsync(candidate => candidate.Id != employeeId
+            && EF.Property<string>(candidate, "NormalizedEmail") == normalizedEmail, cancellationToken))
+            return EmployeeUpdateStatus.DuplicateEmail;
+
+        user.FullName = fullName;
+        user.Email = email;
+        user.Role = role;
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+            return EmployeeUpdateStatus.Updated;
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: "IX_Users_NormalizedEmail"
+        })
+        {
+            dbContext.Entry(user).State = EntityState.Detached;
+            return EmployeeUpdateStatus.DuplicateEmail;
+        }
+    }
+
     public async Task<bool> TryCreateAsync(User user, CancellationToken cancellationToken)
     {
         user.Email = user.Email.Trim(' ');
@@ -37,6 +73,13 @@ public sealed class UserRepository(CRMsystemDbContext dbContext) : IUserReposito
         dbContext.Users.AsNoTracking()
             .SingleOrDefaultAsync(user => EF.Property<string>(user, "NormalizedEmail") == email.Trim(' ').ToLowerInvariant(),
                 cancellationToken);
+
+    public async Task<bool> ActivateEmployeeAsync(
+        Guid companyId, Guid employeeId, UserRole[] managedRoles, CancellationToken cancellationToken) =>
+        await dbContext.Users
+            .Where(user => user.CompanyId == companyId && user.Id == employeeId
+                && managedRoles.Contains(user.Role) && !user.IsActive)
+            .ExecuteUpdateAsync(update => update.SetProperty(user => user.IsActive, true), cancellationToken) == 1;
 
     public async Task<bool> DeactivateEmployeeAsync(
         Guid companyId, Guid employeeId, UserRole[] managedRoles, CancellationToken cancellationToken) =>

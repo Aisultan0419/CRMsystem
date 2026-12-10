@@ -16,16 +16,18 @@ function isValidUrl(value) {
 }
 
 export class ApiError extends Error {
-  constructor(status) {
+  constructor(status, detail) {
     super(`API request failed: ${status}`)
     this.status = status
+    this.detail = detail
   }
 }
 
 export async function apiRequest(path, options = {}) {
   if (apiConfigurationError) throw new Error(apiConfigurationError)
 
-  const response = await fetch(`${configuredUrl.replace(/\/+$/, '')}${path}`, {
+  const baseUrl = import.meta.env.DEV ? '/__crm_api' : configuredUrl.replace(/\/+$/, '')
+  const response = await fetch(`${baseUrl}${path}`, {
     ...options,
     credentials: 'include',
     headers: {
@@ -35,7 +37,16 @@ export async function apiRequest(path, options = {}) {
   })
 
   if (!response.ok) {
-    throw new ApiError(response.status)
+    if (response.status === 401 && path !== '/api/auth/login') window.location.replace('/')
+    let detail = ''
+    const type = response.headers.get('content-type') || ''
+    if (type.includes('json')) {
+      const problem = await response.json().catch(() => null)
+      detail = typeof problem === 'string' ? problem : Object.values(problem?.errors || {}).flat().join(' ') || problem?.detail
+    } else if (type.includes('text/plain') && response.status < 500) {
+      detail = await response.text()
+    }
+    throw new ApiError(response.status, detail)
   }
 
   if (response.status === 204) return null

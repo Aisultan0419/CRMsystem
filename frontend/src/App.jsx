@@ -2,12 +2,17 @@ import { useRef, useState } from 'react'
 import { login } from './api/auth'
 import { ApiError, apiConfigurationError } from './api/client'
 
+import Employees from './Employees'
+
 export default function App() {
+  return window.location.pathname === '/employees' ? <Employees /> : <Login />
+}
+
+function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [signedIn, setSignedIn] = useState(false)
   const submitting = useRef(false)
 
   async function handleSubmit(event) {
@@ -19,7 +24,7 @@ export default function App() {
     try {
       await login(email.trim(), password)
       setPassword('')
-      setSignedIn(true)
+      window.location.replace('/employees')
     } catch (error) {
       setError(error instanceof ApiError
         ? error.status === 401
@@ -35,14 +40,6 @@ export default function App() {
   return (
     <main className="login-page">
       <section className="login-card" aria-labelledby="login-title">
-        {signedIn ? (
-          <div role="status" className="login-success">
-            <span className="success-mark" aria-hidden="true">✓</span>
-            <h1 id="login-title">Вы вошли в систему</h1>
-            <p className="login-description">Авторизация прошла успешно. Страница кабинета пока недоступна.</p>
-          </div>
-        ) : (
-          <>
             <h1 id="login-title">Вход в систему</h1>
             <p className="login-description">Введите данные своей рабочей учётной записи.</p>
             <form onSubmit={handleSubmit} aria-busy={loading}>
@@ -68,8 +65,6 @@ export default function App() {
                 {loading ? 'Входим…' : 'Войти'}
               </button>
             </form>
-          </>
-        )}
       </section>
     </main>
   )

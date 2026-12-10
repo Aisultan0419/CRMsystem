@@ -20,6 +20,38 @@ public sealed class EmployeesController(IEmployeeService employees) : Controller
         [Required] string Password,
         [Required] string Role);
 
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed record UpdateEmployeeRequest(
+        [Required] string FullName,
+        [Required, EmailAddress] string Email,
+        [Required] string Role);
+
+    [HttpPut("{id:guid}")]
+    [ProducesResponseType(typeof(EmployeeAccount), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Update(Guid id, UpdateEmployeeRequest request, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(User.FindFirst("CompanyId")?.Value, out var companyId) || companyId == Guid.Empty)
+            return Forbid();
+        if (!Enum.GetNames<UserRole>().Any(name => string.Equals(name, request.Role, StringComparison.OrdinalIgnoreCase)))
+            return BadRequest("Unknown role.");
+
+        var callerRole = User.IsInRole(nameof(UserRole.Owner)) ? UserRole.Owner : UserRole.Manager;
+        var result = await employees.UpdateEmployeeAsync(companyId, callerRole, id,
+            request.FullName, request.Email, Enum.Parse<UserRole>(request.Role, true), cancellationToken);
+        return result switch
+        {
+            EmployeeUpdateStatus.Updated => Ok(new EmployeeAccount(id, request.FullName, request.Email.Trim(' '),
+                Enum.Parse<UserRole>(request.Role, true), true)),
+            EmployeeUpdateStatus.DuplicateEmail => Conflict("An account with this email already exists."),
+            _ => NotFound()
+        };
+    }
+
     [HttpPost]
     [ProducesResponseType(typeof(EmployeeAccount), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -45,6 +77,21 @@ public sealed class EmployeesController(IEmployeeService employees) : Controller
             CreateEmployeeStatus.DuplicateEmail => Conflict("An account with this email already exists."),
             _ => Forbid()
         };
+    }
+
+    [HttpPost("{id:guid}/activate")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Activate(Guid id, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(User.FindFirst("CompanyId")?.Value, out var companyId) || companyId == Guid.Empty)
+            return Forbid();
+
+        var callerRole = User.IsInRole(nameof(UserRole.Owner)) ? UserRole.Owner : UserRole.Manager;
+        var activated = await employees.ActivateEmployeeAsync(companyId, callerRole, id, cancellationToken);
+        return activated ? NoContent() : NotFound();
     }
 
     [HttpDelete("{id:guid}")]
