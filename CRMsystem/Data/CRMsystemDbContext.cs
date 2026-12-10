@@ -9,6 +9,8 @@ public sealed class CRMsystemDbContext(DbContextOptions<CRMsystemDbContext> opti
     public DbSet<Company> Companies => Set<Company>();
 
     public DbSet<User> Users => Set<User>();
+    public DbSet<Branch> Branches => Set<Branch>();
+    public DbSet<ServiceBay> ServiceBays => Set<ServiceBay>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -17,6 +19,21 @@ public sealed class CRMsystemDbContext(DbContextOptions<CRMsystemDbContext> opti
             entity.ToTable("Companies");
             entity.HasKey(company => company.Id);
             entity.Property(company => company.Name).IsRequired();
+        });
+
+        modelBuilder.Entity<Branch>(entity =>
+        {
+            entity.HasKey(branch => new { branch.CompanyId, branch.Id });
+            entity.HasOne<Company>().WithMany().HasForeignKey(branch => branch.CompanyId);
+        });
+
+        modelBuilder.Entity<ServiceBay>(entity =>
+        {
+            entity.HasKey(bay => new { bay.CompanyId, bay.Id });
+            entity.HasOne<Branch>().WithMany()
+                .HasForeignKey(bay => new { bay.CompanyId, bay.BranchId });
+            entity.HasIndex(bay => new { bay.CompanyId, bay.BranchId, bay.Number }).IsUnique();
+            entity.Property(bay => bay.IsBusy).HasDefaultValue(false);
         });
 
         modelBuilder.Entity<User>(entity =>

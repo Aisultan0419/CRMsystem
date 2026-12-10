@@ -3,9 +3,13 @@ import { login } from './api/auth'
 import { ApiError, apiConfigurationError } from './api/client'
 
 import Employees from './Employees'
+import Branches from './Branches'
+import ManagementLayout from './ManagementLayout'
 
 export default function App() {
-  return window.location.pathname === '/employees' ? <Employees /> : <Login />
+  const path = window.location.pathname.replace(/\/$/, '')
+  if (path !== '/employees' && path !== '/branches') return <Login />
+  return <ManagementLayout path={path}>{path === '/branches' ? <Branches /> : <Employees />}</ManagementLayout>
 }
 
 function Login() {
