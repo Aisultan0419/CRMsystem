@@ -94,6 +94,72 @@ namespace CRMsystem.Migrations
                     b.ToTable("ServiceBays");
                 });
 
+            modelBuilder.Entity("CRMsystem.Models.ServiceRequest", b =>
+                {
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CustomerName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("CustomerPhone")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("VehicleMake")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("VehicleModel")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("CompanyId", "Id");
+
+                    b.HasIndex("CompanyId", "BranchId");
+
+                    b.ToTable("ServiceRequests");
+                });
+
+            modelBuilder.Entity("CRMsystem.Models.ServiceRequestMedia", b =>
+                {
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ObjectKey")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("ServiceRequestId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("CompanyId", "Id");
+
+                    b.HasIndex("CompanyId", "ServiceRequestId");
+
+                    b.ToTable("ServiceRequestMedia");
+                });
+
             modelBuilder.Entity("CRMsystem.Models.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -155,6 +221,28 @@ namespace CRMsystem.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("CRMsystem.Models.ServiceRequest", b =>
+                {
+                    b.HasOne("CRMsystem.Models.Branch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "BranchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Branch");
+                });
+
+            modelBuilder.Entity("CRMsystem.Models.ServiceRequestMedia", b =>
+                {
+                    b.HasOne("CRMsystem.Models.ServiceRequest", "ServiceRequest")
+                        .WithMany("Media")
+                        .HasForeignKey("CompanyId", "ServiceRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ServiceRequest");
+                });
+
             modelBuilder.Entity("CRMsystem.Models.User", b =>
                 {
                     b.HasOne("CRMsystem.Models.Company", null)
@@ -162,6 +250,11 @@ namespace CRMsystem.Migrations
                         .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("CRMsystem.Models.ServiceRequest", b =>
+                {
+                    b.Navigation("Media");
                 });
 #pragma warning restore 612, 618
         }

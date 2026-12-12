@@ -1,13 +1,19 @@
 import { useRef, useState } from 'react'
+import PublicRequest from './PublicRequest.jsx'
 import { login } from './api/auth'
 import { ApiError, apiConfigurationError } from './api/client'
 
 import Employees from './Employees'
 import Branches from './Branches'
+import BranchProfile from './BranchProfile'
 import ManagementLayout from './ManagementLayout'
 
 export default function App() {
   const path = window.location.pathname.replace(/\/$/, '')
+  const request = path.match(/^\/services\/([^/]+)\/request$/i)
+  if (request) return <PublicRequest companyId={request[1]} />
+  const profile = path.match(/^\/branches\/([\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})$/i)
+  if (profile) return <ManagementLayout path="/branches"><BranchProfile branchId={profile[1]} /></ManagementLayout>
   if (path !== '/employees' && path !== '/branches') return <Login />
   return <ManagementLayout path={path}>{path === '/branches' ? <Branches /> : <Employees />}</ManagementLayout>
 }

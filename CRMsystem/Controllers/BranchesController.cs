@@ -15,6 +15,25 @@ public sealed class BranchesController(BranchService branches) : ControllerBase
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record BranchRequest([Required] string Name, [Required] string Address, string? Phone);
 
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed record CreateBranchRequest([Required] string Name, [Required] string Address, string? Phone,
+        [Range(0, 1000)] int ServiceBayCount = 0);
+
+    [HttpPatch("{id:guid}/service-bays")]
+    public async Task<IActionResult> ChangeBays(Guid id, [FromBody] List<BayChange> changes, CancellationToken ct)
+    {
+        if (!TryGetCompany(out var companyId)) return Forbid();
+        try
+        {
+            var updated = await branches.ChangeBaysAsync(companyId, id, changes, ct);
+            return updated ? NoContent() : NotFound();
+        }
+        catch (BayConflictException error)
+        {
+            return Conflict(error.Message);
+        }
+    }
+
     private bool TryGetCompany(out Guid companyId) =>
         Guid.TryParse(User.FindFirst("CompanyId")?.Value, out companyId) && companyId != Guid.Empty;
 
@@ -26,7 +45,7 @@ public sealed class BranchesController(BranchService branches) : ControllerBase
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<Branch>> Get(Guid id, CancellationToken ct)
+    public async Task<ActionResult<BranchProfile>> Get(Guid id, CancellationToken ct)
     {
         if (!TryGetCompany(out var companyId)) return Forbid();
         var branch = await branches.GetAsync(companyId, id, ct);
@@ -34,10 +53,10 @@ public sealed class BranchesController(BranchService branches) : ControllerBase
     }
 
     [HttpPost]
-    public async Task<ActionResult<Branch>> Create(BranchRequest request, CancellationToken ct)
+    public async Task<ActionResult<Branch>> Create(CreateBranchRequest request, CancellationToken ct)
     {
         if (!TryGetCompany(out var companyId)) return Forbid();
-        var branch = await branches.CreateAsync(companyId, request.Name, request.Address, request.Phone, ct);
+        var branch = await branches.CreateAsync(companyId, request.Name, request.Address, request.Phone, request.ServiceBayCount, ct);
         return CreatedAtAction(nameof(Get), new { id = branch.Id }, branch);
     }
 

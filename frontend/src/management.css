@@ -9,7 +9,10 @@
 .menu-drawer::backdrop { background:#22283165; }
 .menu-drawer button { margin:0 0 16px; }
 .branch-list { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr)); }
-.branch-list article { overflow-wrap:anywhere; }
+.branch-list article { position:relative; isolation:isolate; overflow-wrap:anywhere; }
+.branch-list h2 a::after { content:""; position:absolute; inset:0; border-radius:18px; }
+.branch-list h2 a:focus-visible::after { outline:3px solid #b66700; }
+.branch-list .actions button { position:relative; z-index:1; }
 .branch-list h2 { margin-bottom:6px; }
 .branch-list .actions { margin-top:16px; gap:8px; }
 .branch-details dt { margin-top:10px; font-size:14px; color:#626d79; }
@@ -18,3 +21,14 @@
   .sidebar { display:none; }
   .menu-trigger { display:block; margin:10px 12px 0; width:auto; min-height:40px; padding:6px 12px; background:white; border:1px solid #d7dce1; }
 }
+.branch-profile { overflow-wrap:anywhere; }
+.branch-profile > a { display:inline-block; margin-bottom:16px; }
+.branch-details { margin:0 0 20px; }
+.branch-details dd { margin:3px 0 0; }
+.branch-list h2 a,.branch-profile > a { text-decoration:underline; text-decoration-color:#e99a17; text-underline-offset:4px; }
+.bay-settings { margin-top:24px; }
+.bay-grid { display:grid; gap:12px; grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr)); }
+.bay-add { display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin-bottom:16px; }
+.bay-add label { margin:0; }
+.bay-grid .badge { display:inline-block; margin:8px 0 16px; }
+.bay-grid .actions { margin-top:8px; }

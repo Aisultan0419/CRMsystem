@@ -31,7 +31,7 @@ export async function apiRequest(path, options = {}) {
     ...options,
     credentials: 'include',
     headers: {
-      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(options.body && !(options.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
       ...options.headers,
     },
   })
@@ -42,7 +42,12 @@ export async function apiRequest(path, options = {}) {
     const type = response.headers.get('content-type') || ''
     if (type.includes('json')) {
       const problem = await response.json().catch(() => null)
-      detail = typeof problem === 'string' ? problem : Object.values(problem?.errors || {}).flat().join(' ') || problem?.detail
+      if (problem?.errors) {
+        const error = new ApiError(response.status, Object.values(problem.errors).flat().join(' '))
+        error.fields = problem.errors
+        throw error
+      }
+      detail = typeof problem === 'string' ? problem : problem?.detail
     } else if (type.includes('text/plain') && response.status < 500) {
       detail = await response.text()
     }

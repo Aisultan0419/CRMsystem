@@ -1,3 +1,7 @@
+using Amazon.S3;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
 using CRMsystem.Data;
 using CRMsystem.Repositories; 
 using CRMsystem;
@@ -21,10 +25,33 @@ builder.Services.AddScoped<PasswordHasher<CRMsystem.Models.User>>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IEmployeeService, EmployeeService>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
+builder.Services.AddScoped<BranchRepository>();
+builder.Services.AddScoped<BranchService>();
 builder.Services.AddSingleton<IAccessTokenGenerator, JwtAccessTokenGenerator>();
 builder.Services.AddControllers();
+var limits = builder.Configuration.GetRequiredSection("PublicRequests").Get<PhotoLimits>()!;
+if (limits.MaxPhotos < 0 || limits.MaxPhotoBytes < 1)
+    throw new InvalidOperationException("Invalid PublicRequests upload limits.");
+builder.Services.AddSingleton(limits);
+builder.Services.AddScoped<PublicRequestService>();
+builder.Services.AddScoped<PublicRequestRepository>();
+builder.Services.AddScoped<RequestPhotoStorage>();
+builder.Services.AddSingleton<IAmazonS3>(_ => new AmazonS3Client(
+    Environment.GetEnvironmentVariable("ACCESS_KEY_ID") ?? throw new InvalidOperationException("ACCESS_KEY_ID is required."),
+    Environment.GetEnvironmentVariable("SECRET_ACCESS_KEY") ?? throw new InvalidOperationException("SECRET_ACCESS_KEY is required."),
+    new AmazonS3Config {
+        ServiceURL = builder.Configuration["R2:ServiceUrl"], AuthenticationRegion = "auto",
+        ForcePathStyle = true, RequestChecksumCalculation = Amazon.Runtime.RequestChecksumCalculation.WHEN_REQUIRED
+    }));
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("publicRequests", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+});
 
-var frontendOrigin = builder.Configuration["Frontend_Origin"]
+var frontendOrigin = builder.Configuration["Frontend:Origin"]
     ?? (builder.Environment.IsDevelopment() ? "http://localhost:5173" : null);
 if (!string.IsNullOrWhiteSpace(frontendOrigin))
 {
@@ -48,9 +75,25 @@ app.UseSwaggerUI(options =>
 });
 
 app.UseHttpsRedirection();
+app.UseRouting();
+app.Use(async (context, next) =>
+{
+    if (context.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName == "publicRequests")
+    {
+        var bodyLimit = context.Features.Get<IHttpMaxRequestBodySizeFeature>();
+        if (bodyLimit is { IsReadOnly: false })
+            bodyLimit.MaxRequestBodySize = (long)limits.MaxPhotos * limits.MaxPhotoBytes + 65536;
+        context.Features.Set<IFormFeature>(new FormFeature(context.Request, new FormOptions
+        {
+            MultipartBodyLengthLimit = Math.Max(limits.MaxPhotoBytes, 32768)
+        }));
+    }
+    await next();
+});
 if (!string.IsNullOrWhiteSpace(frontendOrigin))
     app.UseCors("Frontend");
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();

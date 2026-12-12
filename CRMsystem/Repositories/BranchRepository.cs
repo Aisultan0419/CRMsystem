@@ -1,4 +1,5 @@
 using CRMsystem.Data;
+using CRMsystem.Services;
 using CRMsystem.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,13 +13,37 @@ public sealed class BranchRepository(CRMsystemDbContext db)
     public Task<List<Branch>> ListAsync(Guid companyId, CancellationToken ct) =>
         Active(companyId).AsNoTracking().OrderBy(b => b.Name).ThenBy(b => b.Id).ToListAsync(ct);
 
-    public Task<Branch?> GetAsync(Guid companyId, Guid id, CancellationToken ct) =>
-        Active(companyId).AsNoTracking().SingleOrDefaultAsync(b => b.Id == id, ct);
+    public Task<BranchProfile?> GetAsync(Guid companyId, Guid id, CancellationToken ct) =>
+        Active(companyId).AsNoTracking().Where(b => b.Id == id)
+            .Select(b => new BranchProfile(b.Id, b.CompanyId, b.Name, b.Address, b.Phone, b.IsActive,
+                db.ServiceBays.Where(bay => bay.CompanyId == companyId && bay.BranchId == b.Id && bay.IsActive)
+                    .OrderBy(bay => bay.Number).Select(bay => new BayInfo(bay.Id, bay.Number, bay.IsBusy)).ToList()))
+            .SingleOrDefaultAsync(ct);
 
-    public async Task AddAsync(Branch branch, CancellationToken ct)
+    public async Task AddAsync(Branch branch, IEnumerable<ServiceBay> bays, CancellationToken ct)
     {
         db.Branches.Add(branch);
+        db.ServiceBays.AddRange(bays);
         await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<bool> EditBaysAsync(Guid companyId, Guid id,
+        Func<Branch, List<ServiceBay>, (List<ServiceBay> Added, List<ServiceBay> Removed)> edit, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var branch = (await db.Branches.FromSql($"""
+            SELECT * FROM "Branches" WHERE "CompanyId" = {companyId} AND "Id" = {id} AND "IsActive" FOR UPDATE
+            """).ToListAsync(ct)).SingleOrDefault();
+        if (branch is null) return false;
+        var bays = await db.ServiceBays.FromSql($"""
+            SELECT * FROM "ServiceBays" WHERE "CompanyId" = {companyId} AND "BranchId" = {id} FOR UPDATE
+            """).ToListAsync(ct);
+        var (added, removed) = edit(branch, bays);
+        db.ServiceBays.RemoveRange(removed);
+        db.ServiceBays.AddRange(added);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return true;
     }
 
     public async Task<bool> UpdateAsync(Guid companyId, Guid id, string name, string address, string? phone, CancellationToken ct) =>

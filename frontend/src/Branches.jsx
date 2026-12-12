@@ -31,10 +31,9 @@ export default function Branches() {
       : !items.length ? <p className="directory">Филиалов пока нет.</p>
       : <section className="branch-list" aria-label="Филиалы">{items.map(branch =>
         <article className="directory" key={branch.id}>
-          <h2>{branch.name}</h2><p>{branch.address}</p><p>{branch.phone || 'Телефон не указан'}</p>
+          <h2><a href={`/branches/${branch.id}`}>{branch.name}</a></h2><p>{branch.address}</p><p>{branch.phone || 'Телефон не указан'}</p>
           <small>{branch.isActive ? 'Активен' : 'Неактивен'}</small>
           <div className="actions">
-            <button className="secondary" onClick={() => open('view', branch)}>Открыть</button>
             <button className="secondary" onClick={() => open('edit', branch)}>Изменить</button>
             <button className="secondary" onClick={() => open('delete', branch)}>Удалить</button>
           </div>

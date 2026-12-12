@@ -11,6 +11,8 @@ public sealed class CRMsystemDbContext(DbContextOptions<CRMsystemDbContext> opti
     public DbSet<User> Users => Set<User>();
     public DbSet<Branch> Branches => Set<Branch>();
     public DbSet<ServiceBay> ServiceBays => Set<ServiceBay>();
+    public DbSet<ServiceRequest> ServiceRequests => Set<ServiceRequest>();
+    public DbSet<ServiceRequestMedia> ServiceRequestMedia => Set<ServiceRequestMedia>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -34,6 +36,18 @@ public sealed class CRMsystemDbContext(DbContextOptions<CRMsystemDbContext> opti
                 .HasForeignKey(bay => new { bay.CompanyId, bay.BranchId });
             entity.HasIndex(bay => new { bay.CompanyId, bay.BranchId, bay.Number }).IsUnique();
             entity.Property(bay => bay.IsBusy).HasDefaultValue(false);
+        });
+
+        modelBuilder.Entity<ServiceRequest>(entity =>
+        {
+            entity.HasKey(r => new { r.CompanyId, r.Id });
+            entity.HasOne(r => r.Branch).WithMany().HasForeignKey(r => new { r.CompanyId, r.BranchId });
+        });
+        modelBuilder.Entity<ServiceRequestMedia>(entity =>
+        {
+            entity.HasKey(m => new { m.CompanyId, m.Id });
+            entity.HasOne(m => m.ServiceRequest).WithMany(r => r.Media)
+                .HasForeignKey(m => new { m.CompanyId, m.ServiceRequestId });
         });
 
         modelBuilder.Entity<User>(entity =>

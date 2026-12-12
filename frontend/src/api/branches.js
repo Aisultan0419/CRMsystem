@@ -19,3 +19,10 @@ export function branchError(error) {
     ? 'Не удалось выполнить запрос. Попробуйте ещё раз.'
     : 'Не удалось связаться с сервером. Проверьте подключение.')
 }
+
+export function changeServiceBays(branchId, changes) {
+  return apiRequest(path + '/' + branchId + '/service-bays', {
+    method: 'PATCH',
+    body: JSON.stringify(changes),
+  })
+}

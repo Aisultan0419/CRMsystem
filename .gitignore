@@ -7,3 +7,4 @@
 .env.*
 !.env.example
 *.csproj.user
+repomix-output.xml
