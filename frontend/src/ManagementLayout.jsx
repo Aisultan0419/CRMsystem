@@ -3,7 +3,7 @@ import './management.css'
 
 function Navigation({ path }) {
   return <nav aria-label="Разделы управления">
-    {[['/employees', 'Управление сотрудниками'], ['/branches', 'Управление филиалами']].map(([url, name]) =>
+    {[['/requests', 'Заявки'], ['/employees', 'Управление сотрудниками'], ['/branches', 'Управление филиалами']].map(([url, name]) =>
       <a key={url} href={url} aria-current={path === url ? 'page' : undefined}>{name}</a>)}
   </nav>
 }

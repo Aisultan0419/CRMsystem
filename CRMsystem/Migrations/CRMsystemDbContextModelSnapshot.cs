@@ -55,6 +55,11 @@ namespace CRMsystem.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<long>("LastServiceRequestNumber")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L);
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");
@@ -86,7 +91,12 @@ namespace CRMsystem.Migrations
                     b.Property<int>("Number")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("OccupiedByRequestId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("CompanyId", "Id");
+
+                    b.HasIndex("CompanyId", "OccupiedByRequestId");
 
                     b.HasIndex("CompanyId", "BranchId", "Number")
                         .IsUnique();
@@ -105,6 +115,10 @@ namespace CRMsystem.Migrations
                     b.Property<Guid>("BranchId")
                         .HasColumnType("uuid");
 
+                    b.Property<byte[]>("ClientTokenHash")
+                        .HasMaxLength(32)
+                        .HasColumnType("bytea");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -119,6 +133,24 @@ namespace CRMsystem.Migrations
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<long>("Number")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset?>("PlannedEndAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("PlannedStartAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ProposalId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("ProposalType")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("ServiceBayId")
+                        .HasColumnType("uuid");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer");
@@ -135,7 +167,74 @@ namespace CRMsystem.Migrations
 
                     b.HasIndex("CompanyId", "BranchId");
 
+                    b.HasIndex("CompanyId", "Number")
+                        .IsUnique();
+
+                    b.HasIndex("CompanyId", "ServiceBayId");
+
                     b.ToTable("ServiceRequests");
+                });
+
+            modelBuilder.Entity("CRMsystem.Models.ServiceRequestEmployee", b =>
+                {
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ServiceRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("CompanyId", "ServiceRequestId", "EmployeeId");
+
+                    b.HasIndex("CompanyId", "EmployeeId");
+
+                    b.ToTable("ServiceRequestEmployee");
+                });
+
+            modelBuilder.Entity("CRMsystem.Models.ServiceRequestEvent", b =>
+                {
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ClientMessage")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Message")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("PlannedEndAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("PlannedStartAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ProposalType")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ServiceRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.HasKey("CompanyId", "Id");
+
+                    b.HasIndex("CompanyId", "EmployeeId");
+
+                    b.HasIndex("CompanyId", "ServiceRequestId");
+
+                    b.ToTable("ServiceRequestEvent");
                 });
 
             modelBuilder.Entity("CRMsystem.Models.ServiceRequestMedia", b =>
@@ -219,6 +318,11 @@ namespace CRMsystem.Migrations
                         .HasForeignKey("CompanyId", "BranchId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("CRMsystem.Models.ServiceRequest", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "OccupiedByRequestId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("CRMsystem.Models.ServiceRequest", b =>
@@ -229,7 +333,47 @@ namespace CRMsystem.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("CRMsystem.Models.ServiceBay", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "ServiceBayId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Branch");
+                });
+
+            modelBuilder.Entity("CRMsystem.Models.ServiceRequestEmployee", b =>
+                {
+                    b.HasOne("CRMsystem.Models.User", "Employee")
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "EmployeeId")
+                        .HasPrincipalKey("CompanyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CRMsystem.Models.ServiceRequest", null)
+                        .WithMany("Employees")
+                        .HasForeignKey("CompanyId", "ServiceRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Employee");
+                });
+
+            modelBuilder.Entity("CRMsystem.Models.ServiceRequestEvent", b =>
+                {
+                    b.HasOne("CRMsystem.Models.User", "Employee")
+                        .WithMany()
+                        .HasForeignKey("CompanyId", "EmployeeId")
+                        .HasPrincipalKey("CompanyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("CRMsystem.Models.ServiceRequest", null)
+                        .WithMany("Events")
+                        .HasForeignKey("CompanyId", "ServiceRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Employee");
                 });
 
             modelBuilder.Entity("CRMsystem.Models.ServiceRequestMedia", b =>
@@ -254,6 +398,10 @@ namespace CRMsystem.Migrations
 
             modelBuilder.Entity("CRMsystem.Models.ServiceRequest", b =>
                 {
+                    b.Navigation("Employees");
+
+                    b.Navigation("Events");
+
                     b.Navigation("Media");
                 });
 #pragma warning restore 612, 618

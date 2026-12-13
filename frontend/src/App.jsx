@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import ClientTracking from './ClientTracking'
 import PublicRequest from './PublicRequest.jsx'
 import { login } from './api/auth'
 import { ApiError, apiConfigurationError } from './api/client'
@@ -7,11 +8,18 @@ import Employees from './Employees'
 import Branches from './Branches'
 import BranchProfile from './BranchProfile'
 import ManagementLayout from './ManagementLayout'
+import Requests from './Requests'
+import RequestDetails from './RequestDetails'
 
 export default function App() {
   const path = window.location.pathname.replace(/\/$/, '')
+  const tracking = path.match(/^\/services\/([\da-f-]+)\/requests\/([\da-f-]+)$/i)
+  if (tracking) return <ClientTracking companyId={tracking[1]} requestId={tracking[2]} />
   const request = path.match(/^\/services\/([^/]+)\/request$/i)
   if (request) return <PublicRequest companyId={request[1]} />
+  const requestDetails = path.match(/^\/requests\/([\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})$/i)
+  if (requestDetails) return <ManagementLayout path="/requests"><RequestDetails requestId={requestDetails[1]} /></ManagementLayout>
+  if (path === '/requests') return <ManagementLayout path={path}><Requests /></ManagementLayout>
   const profile = path.match(/^\/branches\/([\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})$/i)
   if (profile) return <ManagementLayout path="/branches"><BranchProfile branchId={profile[1]} /></ManagementLayout>
   if (path !== '/employees' && path !== '/branches') return <Login />
@@ -34,7 +42,7 @@ function Login() {
     try {
       await login(email.trim(), password)
       setPassword('')
-      window.location.replace('/employees')
+      window.location.replace('/requests')
     } catch (error) {
       setError(error instanceof ApiError
         ? error.status === 401

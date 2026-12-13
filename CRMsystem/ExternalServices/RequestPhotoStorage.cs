@@ -22,4 +22,10 @@ public sealed class RequestPhotoStorage(IAmazonS3 client, IConfiguration config)
     }
 
     public Task DeleteAsync(string key) => client.DeleteObjectAsync(bucket, key);
+
+    public Task<string> GetReadUrlAsync(string key, DateTimeOffset expiresAt) =>
+        client.GetPreSignedURLAsync(new GetPreSignedUrlRequest
+        {
+            BucketName = bucket, Key = key, Verb = HttpVerb.GET, Expires = expiresAt.UtcDateTime
+        });
 }

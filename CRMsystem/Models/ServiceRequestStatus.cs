@@ -7,5 +7,7 @@ public enum ServiceRequestStatus
     InProcess = 2,
     RemotelySolved = 3,
     Rejected = 4,
-    Closed = 5
+    Closed = 5,
+    AwaitingCustomer = 6,
+    Scheduled = 7
 }

@@ -21,6 +21,7 @@ public sealed class CRMsystemDbContext(DbContextOptions<CRMsystemDbContext> opti
             entity.ToTable("Companies");
             entity.HasKey(company => company.Id);
             entity.Property(company => company.Name).IsRequired();
+            entity.Property(company => company.LastServiceRequestNumber).HasDefaultValue(0L);
         });
 
         modelBuilder.Entity<Branch>(entity =>
@@ -41,7 +42,29 @@ public sealed class CRMsystemDbContext(DbContextOptions<CRMsystemDbContext> opti
         modelBuilder.Entity<ServiceRequest>(entity =>
         {
             entity.HasKey(r => new { r.CompanyId, r.Id });
+            entity.HasIndex(r => new { r.CompanyId, r.Number }).IsUnique();
             entity.HasOne(r => r.Branch).WithMany().HasForeignKey(r => new { r.CompanyId, r.BranchId });
+        });
+        modelBuilder.Entity<ServiceRequest>().Property(r => r.ClientTokenHash).HasMaxLength(32);
+        modelBuilder.Entity<ServiceRequest>().HasOne<ServiceBay>().WithMany()
+            .HasForeignKey(r => new { r.CompanyId, r.ServiceBayId }).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<ServiceBay>().HasOne<ServiceRequest>().WithMany()
+            .HasForeignKey(b => new { b.CompanyId, b.OccupiedByRequestId }).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<ServiceRequestEmployee>(entity =>
+        {
+            entity.HasKey(e => new { e.CompanyId, e.ServiceRequestId, e.EmployeeId });
+            entity.HasOne<ServiceRequest>().WithMany(r => r.Employees)
+                .HasForeignKey(e => new { e.CompanyId, e.ServiceRequestId });
+            entity.HasOne(e => e.Employee).WithMany().HasPrincipalKey(u => new { u.CompanyId, u.Id })
+                .HasForeignKey(e => new { e.CompanyId, e.EmployeeId }).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<ServiceRequestEvent>(entity =>
+        {
+            entity.HasKey(e => new { e.CompanyId, e.Id });
+            entity.HasOne<ServiceRequest>().WithMany(r => r.Events)
+                .HasForeignKey(e => new { e.CompanyId, e.ServiceRequestId });
+            entity.HasOne(e => e.Employee).WithMany().HasPrincipalKey(u => new { u.CompanyId, u.Id })
+                .HasForeignKey(e => new { e.CompanyId, e.EmployeeId }).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<ServiceRequestMedia>(entity =>
         {

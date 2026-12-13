@@ -4,7 +4,16 @@ public sealed class ServiceRequest
 {
     public Guid Id { get; set; }
     public Guid CompanyId { get; set; }
+    public byte[]? ClientTokenHash { get; set; }
+    public Guid? ProposalId { get; set; }
+    public long Number { get; set; }
     public Guid BranchId { get; set; }
+    public ServiceProposalType? ProposalType { get; set; }
+    public DateTimeOffset? PlannedStartAt { get; set; }
+    public DateTimeOffset? PlannedEndAt { get; set; }
+    public Guid? ServiceBayId { get; set; }
+    public List<ServiceRequestEvent> Events { get; set; } = [];
+    public List<ServiceRequestEmployee> Employees { get; set; } = [];
     public required string CustomerName { get; set; }
     public required string CustomerPhone { get; set; }
     public required string VehicleMake { get; set; }

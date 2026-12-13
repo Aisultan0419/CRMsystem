@@ -27,6 +27,11 @@ public static class AuthenticationConfiguration
             {
                 OnMessageReceived = context =>
                 {
+                    if (context.Request.Path.StartsWithSegments("/api/public"))
+                    {
+                        context.NoResult();
+                        return Task.CompletedTask;
+                    }
                     if (context.Request.Cookies.TryGetValue(AuthCookie.Name, out var token))
                         context.Token = token;
                     return Task.CompletedTask;

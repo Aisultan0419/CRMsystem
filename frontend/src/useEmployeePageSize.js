@@ -1,6 +1,6 @@
 import { useLayoutEffect } from 'react'
 
-export default function useEmployeePageSize(listRef, footerRef, setQuery) {
+export default function useEmployeePageSize(listRef, footerRef, setQuery, { rowSelector = 'tbody tr', estimatedHeaderHeight = 33 } = {}) {
   useLayoutEffect(() => {
     const list = listRef.current
     const footer = footerRef.current
@@ -16,12 +16,12 @@ export default function useEmployeePageSize(listRef, footerRef, setQuery) {
         measuredWidth = width
         rowHeight = 0
       }
-      const rows = list.querySelectorAll('tbody tr')
+      const rows = list.querySelectorAll(rowSelector)
       for (const row of rows) {
         rowHeight = Math.max(rowHeight, row.getBoundingClientRect().height)
       }
       const mobile = window.matchMedia('(max-width: 760px)').matches
-      const headerHeight = mobile ? 0 : list.querySelector('thead')?.getBoundingClientRect().height || 33
+      const headerHeight = mobile ? 0 : list.querySelector('thead')?.getBoundingClientRect().height || estimatedHeaderHeight
       const directoryStyle = getComputedStyle(directory)
       const mainStyle = getComputedStyle(main)
       const footerStyle = getComputedStyle(footer)
@@ -53,5 +53,5 @@ export default function useEmployeePageSize(listRef, footerRef, setQuery) {
       observer.disconnect()
       window.removeEventListener('resize', scheduleMeasure)
     }
-  }, [listRef, footerRef, setQuery])
+  }, [listRef, footerRef, setQuery, rowSelector, estimatedHeaderHeight])
 }

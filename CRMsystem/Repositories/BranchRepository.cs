@@ -39,6 +39,10 @@ public sealed class BranchRepository(CRMsystemDbContext db)
             SELECT * FROM "ServiceBays" WHERE "CompanyId" = {companyId} AND "BranchId" = {id} FOR UPDATE
             """).ToListAsync(ct);
         var (added, removed) = edit(branch, bays);
+        var removedIds = removed.Select(b => b.Id).ToArray();
+        if (removedIds.Length > 0 && await db.ServiceRequests.AnyAsync(r => r.CompanyId == companyId
+                && r.ServiceBayId.HasValue && removedIds.Contains(r.ServiceBayId.Value), ct))
+            throw new BayConflictException("Бокс связан с заявкой и не может быть удалён.");
         db.ServiceBays.RemoveRange(removed);
         db.ServiceBays.AddRange(added);
         await db.SaveChangesAsync(ct);

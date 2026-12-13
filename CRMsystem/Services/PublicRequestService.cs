@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using Microsoft.AspNetCore.WebUtilities;
 using System.ComponentModel.DataAnnotations;
 using CRMsystem.ExternalServices;
 using CRMsystem.Models;
@@ -18,6 +20,7 @@ public sealed class RequestForm
 }
 
 public sealed record PhotoLimits(int MaxPhotos, int MaxPhotoBytes);
+public sealed record CreatedRequest(Guid Id, long Number, string Token);
 public sealed class RequestFieldException(string fieldName, string message) : Exception(message)
 {
     public string Field => fieldName;
@@ -28,7 +31,7 @@ public sealed class PublicRequestService(PublicRequestRepository repository, Req
 {
     public Task<PublicService?> GetAsync(Guid company, CancellationToken ct) => repository.GetAsync(company, ct);
 
-    public async Task<Guid> CreateAsync(Guid company, RequestForm form, CancellationToken ct)
+    public async Task<CreatedRequest> CreateAsync(Guid company, RequestForm form, CancellationToken ct)
     {
         if (!await repository.IsActiveAsync(company, form.BranchId, ct))
             throw new RequestFieldException("branchId", "Выберите действующий филиал.");
@@ -64,8 +67,10 @@ public sealed class PublicRequestService(PublicRequestRepository repository, Req
             }
         }
 
+        var secret = RandomNumberGenerator.GetBytes(32);
         var request = new ServiceRequest
         {
+            ClientTokenHash = SHA256.HashData(secret),
             Id = Guid.NewGuid(), CompanyId = company, BranchId = form.BranchId,
             CustomerName = form.CustomerName.Trim(), CustomerPhone = form.CustomerPhone.Trim(),
             VehicleMake = form.VehicleMake.Trim(), VehicleModel = form.VehicleModel.Trim(),
@@ -85,7 +90,7 @@ public sealed class PublicRequestService(PublicRequestRepository repository, Req
                 });
             }
             await repository.SaveAsync(request, ct);
-            return request.Id;
+            return new(request.Id, request.Number, WebEncoders.Base64UrlEncode(secret));
         }
         catch
         {

@@ -29,7 +29,7 @@ export async function apiRequest(path, options = {}) {
   const baseUrl = import.meta.env.DEV ? '/__crm_api' : configuredUrl.replace(/\/+$/, '')
   const response = await fetch(`${baseUrl}${path}`, {
     ...options,
-    credentials: 'include',
+    credentials: path.startsWith('/api/public/') ? 'omit' : 'include',
     headers: {
       ...(options.body && !(options.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
       ...options.headers,
@@ -37,7 +37,7 @@ export async function apiRequest(path, options = {}) {
   })
 
   if (!response.ok) {
-    if (response.status === 401 && path !== '/api/auth/login') window.location.replace('/')
+    if (response.status === 401 && !path.startsWith('/api/public/') && path !== '/api/auth/login') window.location.replace('/')
     let detail = ''
     const type = response.headers.get('content-type') || ''
     if (type.includes('json')) {

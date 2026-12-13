@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.RateLimiting;
 
 namespace CRMsystem.Controllers;
 
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [ApiController, AllowAnonymous, Route("api/public/services/{companyId:guid}")]
 public sealed class PublicRequestsController(PublicRequestService service, PhotoLimits limits) : ControllerBase
 {
@@ -20,8 +21,8 @@ public sealed class PublicRequestsController(PublicRequestService service, Photo
     {
         try
         {
-            var id = await service.CreateAsync(companyId, form, ct);
-            return StatusCode(201, new { id });
+            var request = await service.CreateAsync(companyId, form, ct);
+            return StatusCode(201, request);
         }
         catch (RequestFieldException error)
         {

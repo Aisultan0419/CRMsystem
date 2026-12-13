@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { apiRequest } from './api/client'
-import './publicRequest.css'
+import { ClientSite, BranchContact } from './ClientSite'
 
-const fields = [
-  ['customerName', 'Ваше имя', 200], ['customerPhone', 'Телефон', 60],
-  ['vehicleMake', 'Марка автомобиля', 200], ['vehicleModel', 'Модель автомобиля', 200],
-  ['description', 'Описание проблемы', 5000],
+const contactFields = [
+  { name: 'customerName', label: 'Ваше имя', maxLength: 200, autoComplete: 'name' },
+  { name: 'customerPhone', label: 'Телефон', maxLength: 60, type: 'tel', autoComplete: 'tel' },
 ]
+const vehicleFields = [
+  { name: 'vehicleMake', label: 'Марка', maxLength: 200, placeholder: 'Например, Toyota' },
+  { name: 'vehicleModel', label: 'Модель', maxLength: 200, placeholder: 'Например, Camry' },
+]
+const requiredFields = [...contactFields.map(field => field.name), ...vehicleFields.map(field => field.name), 'description']
 
 export default function PublicRequest({ companyId }) {
   const url = '/api/public/services/' + encodeURIComponent(companyId)
@@ -15,7 +19,7 @@ export default function PublicRequest({ companyId }) {
   const [errors, setErrors] = useState({})
   const [busy, setBusy] = useState(false)
   const sending = useRef(false)
-  const [id, setId] = useState(null)
+  const [branchId, setBranchId] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -40,7 +44,7 @@ export default function PublicRequest({ companyId }) {
     if (sending.current) return
     const data = new FormData(event.currentTarget)
     const invalid = {}
-    for (const [name] of fields) if (!data.get(name)?.trim()) invalid[name] = 'Заполните поле.'
+    for (const name of requiredFields) if (!data.get(name)?.trim()) invalid[name] = 'Заполните поле.'
     if (!data.get('branchId')) invalid.branchId = 'Выберите филиал.'
     setErrors(invalid)
     if (Object.keys(invalid).length) return
@@ -49,7 +53,7 @@ export default function PublicRequest({ companyId }) {
     setBusy(true)
     try {
       const result = await apiRequest(url + '/requests', { method: 'POST', body: data })
-      setId(result.id)
+      window.location.assign('/services/' + companyId + '/requests/' + result.id + '#token=' + result.token)
     } catch (e) {
       if (e.fields) {
         const mapped = {}
@@ -65,31 +69,96 @@ export default function PublicRequest({ companyId }) {
     }
   }
 
-  const error = key => errors[key] && <small role="alert">{errors[key]}</small>
-  return <main className="request-page">
-    <p>{service?.name}</p>
-    <h1>{id ? 'Заявка принята' : 'Заявка в автосервис'}</h1>
-    {error('form')}
-    {id ? <p role="status">Номер заявки: <strong>{id}</strong></p>
-      : !service ? !errors.form && <p>Загружаем филиалы…</p>
-      : !service.branches.length ? <p>Сейчас нет филиалов, принимающих заявки.</p>
-      : <form onSubmit={submit} noValidate><fieldset disabled={busy}>
-        <label>Филиал<select name="branchId" required defaultValue="">
-          <option value="" disabled>Выберите филиал</option>
-          {service.branches.map(b => <option value={b.id} key={b.id}>{b.name} · {b.address}</option>)}
-        </select>{error('branchId')}</label>
-        {fields.map(([name, label, maxLength]) => <label key={name}>{label}
-          {name === 'description' ? <textarea name={name} maxLength={maxLength} rows={4} required />
-            : <input name={name} type={name === 'customerPhone' ? 'tel' : 'text'} maxLength={maxLength} required />}
-          {error(name)}</label>)}
-        <label>Фотографии (необязательно)
-          <span>JPEG, PNG, WebP, HEIC, AVIF, GIF, TIFF или BMP, до {service.maxPhotos} шт., до {service.maxPhotoBytes / 1048576} МБ каждая</span>
-          <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif,image/gif,image/tiff,image/bmp,.heic,.heif" onChange={selectPhotos} />
-          {error('photos')}</label>
-        {photos.map((file, i) => <div className="request-file" key={i}>
-          {file.name}<button type="button" onClick={() => { setPhotos(photos.filter((_, j) => i !== j)); setErrors({ ...errors, photos: '' }) }}>Убрать</button>
-        </div>)}
-        <button type="submit" disabled={busy}>{busy ? 'Отправляем…' : 'Отправить заявку'}</button>
-      </fieldset></form>}
-  </main>
+  const error = key => errors[key] && <small id={key + '-error'} className="client-error" role="alert">{errors[key]}</small>
+  const validation = key => ({
+    'aria-invalid': errors[key] ? true : undefined,
+    'aria-describedby': errors[key] ? key + '-error' : undefined,
+  })
+  const renderField = ({ name, label, type = 'text', ...attributes }) => (
+    <label key={name}>{label}
+      <input name={name} type={type} {...attributes} {...validation(name)} required />
+      {error(name)}
+    </label>
+  )
+  const branch = service?.branches.find(b => b.id === branchId)
+  return (
+    <ClientSite company={service?.name} title="Запись в автосервис"
+      description="Выберите филиал и расскажите, чем помочь вашему автомобилю.">
+      <div className="client-layout">
+        <div className="client-panel">
+          {error('form')}
+          {!service ? !errors.form && <p role="status">Загружаем филиалы…</p>
+            : !service.branches.length ? <p>Сейчас нет филиалов, принимающих заявки.</p>
+            : <form className="client-form" onSubmit={submit} noValidate>
+              <fieldset className="client-form-body" disabled={busy}>
+                <div className="client-branch-field">
+                  <label>Филиал
+                    <select name="branchId" required value={branchId} {...validation('branchId')}
+                      onChange={event => setBranchId(event.target.value)}>
+                      <option value="" disabled>Выберите удобный филиал</option>
+                      {service.branches.map(b => <option value={b.id} key={b.id}>{b.name} · {b.address}</option>)}
+                    </select>
+                    {error('branchId')}
+                  </label>
+                  {branch && <div className="client-inline-branch"><BranchContact branch={branch} /></div>}
+                </div>
+                <div className="client-form-grid">
+                  <fieldset>
+                    <legend>Ваши контакты</legend>
+                    <div className="client-field-pair">{contactFields.map(renderField)}</div>
+                  </fieldset>
+                  <fieldset>
+                    <legend>Автомобиль</legend>
+                    <div className="client-field-pair">{vehicleFields.map(renderField)}</div>
+                  </fieldset>
+                </div>
+                <label>Описание проблемы
+                  <textarea name="description" maxLength={5000} rows={2} required {...validation('description')}
+                    placeholder="Например, слышен стук при торможении" />
+                  {error('description')}
+                </label>
+                <div className="client-upload">
+                  <label htmlFor="client-photos">Фотографии <span>· необязательно</span></label>
+                  <input id="client-photos" type="file" multiple {...validation('photos')}
+                    aria-describedby={errors.photos ? 'client-photo-hint photos-error' : 'client-photo-hint'}
+                    accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif,image/gif,image/tiff,image/bmp,.heic,.heif"
+                    onChange={selectPhotos} />
+                  <small id="client-photo-hint">До {service.maxPhotos} фото, до {service.maxPhotoBytes / 1048576} МБ каждое. JPEG, PNG, WebP, HEIC, AVIF, GIF, TIFF или BMP.</small>
+                  {error('photos')}
+                  {photos.length > 0 && <ul className="client-files">{photos.map((file, i) =>
+                    <li key={i}><span>{file.name}</span>
+                      <button className="client-button client-button-secondary" type="button"
+                        aria-label={'Убрать файл ' + file.name}
+                        onClick={() => { setPhotos(photos.filter((_, j) => i !== j)); setErrors({ ...errors, photos: '' }) }}>
+                        Убрать
+                      </button>
+                    </li>
+                  )}</ul>}
+                </div>
+                <div className="client-form-footer">
+                  <button className="client-button" type="submit" disabled={busy}>
+                    {busy ? 'Отправляем…' : 'Отправить заявку'}
+                  </button>
+                  <p>После отправки откроется страница отслеживания.</p>
+                </div>
+              </fieldset>
+            </form>}
+        </div>
+        <aside className="client-sidebar">
+          <section className="client-panel client-branch-panel">
+            <h2>Ваш филиал</h2>
+            {branch ? <BranchContact branch={branch} /> : <p>После выбора здесь появятся адрес и контактный телефон филиала, если он указан.</p>}
+          </section>
+          <section className="client-panel client-steps">
+            <h2>Что будет дальше</h2>
+            <ol>
+              <li><strong>Заявка поступит в филиал</strong><p>Специалист изучит описание и фотографии.</p></li>
+              <li><strong>Сервис предложит решение</strong><p>Это может быть совет, диагностика или ремонт.</p></li>
+              <li><strong>Вы ответите на предложение</strong><p>Откройте сохранённую ссылку, чтобы проверить статус и отправить ответ.</p></li>
+            </ol>
+          </section>
+        </aside>
+      </div>
+    </ClientSite>
+  )
 }
