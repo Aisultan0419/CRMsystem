@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import useResponsivePageSize from './useResponsivePageSize'
 import { listRequests, listRequestBranches, requestStatuses, requestDate, requestError } from './api/requests'
 import RequestStatus from './RequestStatus'
+import { useManagement } from './ManagementLayout'
 import './employees.css'
 import './requests.css'
 
@@ -17,7 +18,9 @@ function initialQuery() {
 }
 
 export default function Requests() {
+  const { branchId: workingBranchId, branches: workingBranches, error: workingBranchError } = useManagement()
   const [query, setQuery] = useState(() => ({ ...initialQuery(), pageSize: 0 }))
+  const [filterInitialized, setFilterInitialized] = useState(() => new URLSearchParams(window.location.search).has('branchId'))
   useResponsivePageSize(setQuery)
   const queryRef = useRef(query)
   queryRef.current = query
@@ -26,6 +29,12 @@ export default function Requests() {
   const [branchFailure, setBranchFailure] = useState(null)
   const [error, setError] = useState(null)
   const [revision, setRevision] = useState(0)
+
+  useEffect(() => {
+    if (filterInitialized || (!workingBranches && !workingBranchError)) return
+    setQuery(current => ({ ...current, branchId: workingBranchId, page: 1 }))
+    setFilterInitialized(true)
+  }, [filterInitialized, workingBranches, workingBranchError, workingBranchId])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -39,11 +48,12 @@ export default function Requests() {
   }, [revision])
 
   useEffect(() => {
+    if (!filterInitialized) return
     const controller = new AbortController()
     setData(null)
     setError(null)
     const params = new URLSearchParams()
-    Object.entries(query).forEach(([key, value]) => { if (value !== '') params.set(key, value) })
+    Object.entries(query).forEach(([key, value]) => { if (value !== '' || key === 'branchId') params.set(key, value) })
     window.history.replaceState(null, '', '/requests?' + params)
     const timer = setTimeout(() => {
       listRequests(query, controller.signal).then(result => {
@@ -55,9 +65,12 @@ export default function Requests() {
       }).catch(failure => { if (!controller.signal.aborted) setError(failure) })
     }, 350)
     return () => { clearTimeout(timer); controller.abort() }
-  }, [query, revision])
+  }, [query, revision, filterInitialized])
 
-  function filter(key, value) { setQuery(current => ({ ...current, [key]: value, page: 1 })) }
+  function filter(key, value) {
+    if (key === 'branchId') setFilterInitialized(true)
+    setQuery(current => ({ ...current, [key]: value, page: 1 }))
+  }
   const returnQuery = new URLSearchParams(query).toString()
 
   return <main className="employees requests">

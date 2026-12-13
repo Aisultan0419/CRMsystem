@@ -17,7 +17,11 @@ public sealed class BranchRepository(CRMsystemDbContext db)
         Active(companyId).AsNoTracking().Where(b => b.Id == id)
             .Select(b => new BranchProfile(b.Id, b.CompanyId, b.Name, b.Address, b.Phone, b.IsActive,
                 db.ServiceBays.Where(bay => bay.CompanyId == companyId && bay.BranchId == b.Id && bay.IsActive)
-                    .OrderBy(bay => bay.Number).Select(bay => new BayInfo(bay.Id, bay.Number, bay.IsBusy)).ToList()))
+                    .OrderBy(bay => bay.Number).Select(bay => new BayInfo(bay.Id, bay.Number, bay.IsBusy,
+                        db.ServiceRequests.Where(r => bay.IsBusy && r.CompanyId == companyId && r.BranchId == id
+                                && r.Id == bay.OccupiedByRequestId)
+                            .Select(r => new BayOccupant(r.Id, r.Number, r.VehicleMake, r.VehicleModel,
+                                r.Status == ServiceRequestStatus.Closed)).FirstOrDefault())).ToList()))
             .SingleOrDefaultAsync(ct);
 
     public async Task AddAsync(Branch branch, IEnumerable<ServiceBay> bays, CancellationToken ct)

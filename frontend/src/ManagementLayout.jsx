@@ -1,26 +1,68 @@
-import { useRef } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { apiRequest } from './api/client'
+import { branchError, listBranches } from './api/branches'
 import './management.css'
 
-function Navigation({ path }) {
-  return <nav aria-label="Разделы управления">
-    {[['/requests', 'Заявки'], ['/employees', 'Управление сотрудниками'], ['/branches', 'Управление филиалами']].map(([url, name]) =>
-      <a key={url} href={url} aria-current={path === url ? 'page' : undefined}>{name}</a>)}
-  </nav>
+const ManagementContext = createContext(null)
+export const useManagement = () => useContext(ManagementContext)
+
+function Navigation({ path, managesEmployees }) {
+  const links = [['/requests', 'Заявки'], ['/branches', 'Филиалы'], ['/dashboard', 'Рабочая панель']]
+  if (managesEmployees) links.push(['/employees', 'Управление сотрудниками'])
+  return <nav aria-label="Разделы управления">{links.map(([url, name]) =>
+    <a key={url} href={url} aria-current={path === url ? 'page' : undefined}>{name}</a>)}</nav>
 }
 
 export default function ManagementLayout({ path, children }) {
   const drawer = useRef(null)
-  return <div className="management">
-    <aside className="sidebar"><Navigation path={path} /></aside>
-    <div className="management-content">
-      <button className="menu-trigger" aria-haspopup="dialog" onClick={() => drawer.current.showModal()}>☰ Меню</button>
-      {children}
-    </div>
-    <dialog className="menu-drawer" ref={drawer} aria-label="Меню" onClick={e => {
-      if (e.target === drawer.current && e.clientX >= drawer.current.getBoundingClientRect().right) drawer.current.close()
-    }}>
-      <button onClick={() => drawer.current.close()}>Закрыть меню</button>
-      <Navigation path={path} />
-    </dialog>
-  </div>
+  const [user, setUser] = useState(null)
+  const [sessionError, setSessionError] = useState(null)
+  const [branches, setBranches] = useState(null)
+  const [error, setError] = useState(null)
+  const [revision, setRevision] = useState(0)
+  const refreshBranches = useCallback(() => setRevision(n => n + 1), [])
+  const [branchId, setBranchId] = useState('')
+  const storageKey = user && `work-branch:${user.companyId}:${user.userId}`
+  const owner = user?.role === 'Owner'
+  const managesEmployees = owner || user?.role === 'Manager'
+  useEffect(() => {
+    let current = true
+    apiRequest('/api/auth/me').then(result => { if (current) setUser(result) })
+      .catch(e => { if (current) setSessionError(e) })
+    return () => { current = false }
+  }, [])
+  useEffect(() => {
+    if (!storageKey) return
+    let current = true
+    setError(null)
+    listBranches().then(items => {
+      if (!current) return
+      let saved
+      try { saved = localStorage.getItem(storageKey) } catch { /* Storage may be unavailable. */ }
+      setBranches(items)
+      setBranchId(previous => items.length === 1 ? items[0].id :
+        items.find(b => b.id === previous || b.id === saved)?.id || '')
+    }).catch(e => { if (current) setError(e) })
+    return () => { current = false }
+  }, [storageKey, revision])
+  useEffect(() => {
+    if (!storageKey || !branches) return
+    try {
+      if (branchId) localStorage.setItem(storageKey, branchId)
+      else localStorage.removeItem(storageKey)
+    } catch { /* Keep the choice for this visit. */ }
+  }, [branches, branchId, storageKey])
+  useEffect(() => {
+    if (user && path === '/employees' && !managesEmployees) window.location.replace('/requests')
+  }, [path, user, managesEmployees])
+  if (sessionError) return <main className="employees"><p role="alert">{branchError(sessionError)}</p><button onClick={() => location.reload()}>Повторить</button></main>
+  if (!user || (path === '/employees' && !managesEmployees)) return <p role="status">Загрузка…</p>
+  const nav = <Navigation path={path} managesEmployees={managesEmployees} />
+  return <ManagementContext.Provider value={{ owner, branches, branchId, setBranchId, error, refreshBranches }}>
+    <div className="management"><aside className="sidebar">{nav}</aside>
+      <div className="management-content">
+        <button className="menu-trigger" aria-haspopup="dialog" onClick={() => drawer.current.showModal()}>☰ Меню</button>
+        {children}</div>
+      <dialog className="menu-drawer" ref={drawer} aria-label="Меню"><button onClick={() => drawer.current.close()}>Закрыть меню</button>{nav}</dialog>
+    </div></ManagementContext.Provider>
 }

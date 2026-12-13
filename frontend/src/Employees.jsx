@@ -4,7 +4,10 @@ import EmployeeDialog from './EmployeeDialog'
 import { listEmployees, roles, errorMessage } from './api/employees'
 import './employees.css'
 
+import { useManagement } from './ManagementLayout'
+
 export default function Employees() {
+  const { owner } = useManagement()
   const [query, setQuery] = useState({ page: 1, pageSize: 0, search: '', role: '' })
   useResponsivePageSize(setQuery)
   const queryRef = useRef(query)
@@ -49,7 +52,7 @@ export default function Employees() {
         <label>Поиск<input type="search" placeholder="Имя или email" value={query.search}
           onChange={e => setQuery({ ...query, search: e.target.value, page: 1 })} /></label>
         <label>Роль<select value={query.role} onChange={e => setQuery({ ...query, role: e.target.value, page: 1 })}>
-          <option value="">Все роли</option>{Object.entries(roles).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          <option value="">Все роли</option>{Object.entries(roles).filter(([role]) => owner || role !== 'Manager').map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select></label>
       </div>
       {notice && <p role="status" className="notice">{notice}</p>}

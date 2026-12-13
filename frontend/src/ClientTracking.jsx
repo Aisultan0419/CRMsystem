@@ -117,7 +117,16 @@ export default function ClientTracking({ companyId, requestId }) {
             <section className="client-current">
               <div className="client-current-heading">
                 <RequestStatus status={data.status} />
+                <div className="client-current-actions">
+                <button type="button" className="client-button client-button-secondary client-refresh"
+                  disabled={busy} onClick={() => window.location.reload()} title="Обновить страницу заявки">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M20 7a9 9 0 1 0 1 9M20 3v5h-5" />
+                  </svg>
+                  Обновить
+                </button>
                 <ClientHistory history={data.history} number={data.number} />
+                </div>
               </div>
               <p>{guidance[data.status]}</p>
             </section>

@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { roles, saveEmployee, deactivateEmployee, activateEmployee, errorMessage } from './api/employees'
 
+import { useManagement } from './ManagementLayout'
+
 export default function EmployeeDialog({ mode, employee, onClose, onSaved }) {
+  const { owner } = useManagement()
   const dialog = useRef(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -56,7 +59,7 @@ export default function EmployeeDialog({ mode, employee, onClose, onSaved }) {
         <label>ФИО<input name="fullName" required defaultValue={employee?.fullName} /></label>
         <label>Email<input name="email" type="email" required defaultValue={employee?.email} /></label>
         <label>Роль<select name="role" defaultValue={employee?.role}>
-          {Object.entries(roles).map(([key, value]) => <option key={key} value={key}>{value}</option>)}
+          {Object.entries(roles).filter(([role]) => owner || role !== 'Manager').map(([key, value]) => <option key={key} value={key}>{value}</option>)}
         </select></label>
         {creating && <label>Пароль<input name="password" type="password" autoComplete="new-password" required /></label>}
       </>}

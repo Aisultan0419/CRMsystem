@@ -11,6 +11,16 @@ public sealed class AuthController(IAuthService authService, IConfiguration conf
     public sealed record LoginRequest(string? Email, string? Password);
     public sealed record LoginResponse(DateTime ExpiresAt);
 
+    [Authorize]
+    [HttpGet("me")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public IActionResult Me() => Ok(new
+    {
+        userId = User.FindFirst("sub")?.Value,
+        companyId = User.FindFirst("CompanyId")?.Value,
+        role = User.FindFirst("Role")?.Value
+    });
+
     [AllowAnonymous]
     [HttpPost("login")]
     [ProducesResponseType(typeof(LoginResponse), StatusCodes.Status200OK)]

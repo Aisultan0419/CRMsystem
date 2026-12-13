@@ -1,7 +1,9 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
+import { useManagement } from './ManagementLayout'
 import { branchError, changeServiceBays } from './api/branches'
 
 export default function ServiceBays({ branchId, bays, onSaved }) {
+  const { owner } = useManagement()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [editing, setEditing] = useState(null)
@@ -34,10 +36,10 @@ export default function ServiceBays({ branchId, bays, onSaved }) {
 
   return <section className="bay-settings" aria-labelledby="bays-title" aria-busy={busy}>
     <h2 id="bays-title">Боксы</h2>
-    <form className="bay-add" onSubmit={add}>
+    {owner && <form className="bay-add" onSubmit={add}>
       <label>Количество новых боксов<input name="count" type="number" min="1" max="1000" defaultValue="1" required /></label>
       <button disabled={busy}>Добавить боксы</button>
-    </form>
+    </form>}
     {error && <p role="alert" className="login-error">{error}</p>}
     {busy && <p role="status">Сохранение…</p>}
     {bays.length === 0 ? <p>В филиале пока нет боксов.</p> :
@@ -48,7 +50,7 @@ export default function ServiceBays({ branchId, bays, onSaved }) {
           <label>Новый номер<input name="number" type="number" min="1" max="2147483647" defaultValue={bay.number} required autoFocus /></label>
           <div className="actions"><button disabled={busy}>Сохранить</button>
             <button type="button" className="secondary" disabled={busy} onClick={() => setEditing(null)}>Отмена</button></div>
-        </form> : <div className="actions">
+        </form> : owner && <div className="actions">
           <button className="secondary" disabled={busy} onClick={() => setEditing(bay.id)}>Изменить номер</button>
           <button className="secondary" disabled={busy || bay.isBusy} onClick={() => {
             if (window.confirm('Удалить бокс №' + bay.number + '?')) save([{ id: bay.id, delete: true }], 'Бокс удалён.')

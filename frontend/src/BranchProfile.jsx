@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { branchError, getBranch } from './api/branches'
+import { useManagement } from './ManagementLayout'
 import ServiceBays from './ServiceBays'
 import BranchDialog from './BranchDialog'
 
 export default function BranchProfile({ branchId }) {
+  const { owner, refreshBranches } = useManagement()
   const [branch, setBranch] = useState(null)
   const [error, setError] = useState(null)
   const [revision, setRevision] = useState(0)
@@ -31,12 +33,13 @@ export default function BranchProfile({ branchId }) {
         <dt>Телефон</dt><dd>{branch.phone || 'Не указан'}</dd>
         <dt>Статус</dt><dd>{branch.isActive ? 'Активен' : 'Неактивен'}</dd>
       </dl>
-      <button onClick={() => { setNotice(''); setEditing(true) }}>Изменить филиал</button>
+      {owner && <button onClick={() => { setNotice(''); setEditing(true) }}>Изменить филиал</button>}
     </section><ServiceBays branchId={branchId} bays={branch.serviceBays} onSaved={message => {
       setNotice(message)
       setRevision(n => n + 1)
     }} /></> : <p role="status">Загрузка филиала…</p>}
     {editing && <BranchDialog mode="edit" branch={branch} onClose={() => setEditing(false)} onSaved={message => {
+      refreshBranches()
       setEditing(false)
       setNotice(message)
       setRevision(n => n + 1)

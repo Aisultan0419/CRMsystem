@@ -4,7 +4,8 @@ using CRMsystem.Repositories;
 namespace CRMsystem.Services;
 
 public sealed record BranchProfile(Guid Id, Guid CompanyId, string Name, string Address, string? Phone, bool IsActive, List<BayInfo> ServiceBays);
-public sealed record BayInfo(Guid Id, int Number, bool IsBusy);
+public sealed record BayOccupant(Guid Id, long Number, string VehicleMake, string VehicleModel, bool AwaitingDeparture);
+public sealed record BayInfo(Guid Id, int Number, bool IsBusy, BayOccupant? Request);
 
 [System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
 public sealed record BayChange(Guid? Id, int? Number, bool Delete = false);

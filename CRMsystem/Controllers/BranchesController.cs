@@ -9,7 +9,7 @@ namespace CRMsystem.Controllers;
 
 [ApiController]
 [Route("api/branches")]
-[Authorize(Roles = nameof(UserRole.Owner))]
+[Authorize(Roles = "Owner,Manager,ServiceAdvisor,Technician")]
 public sealed class BranchesController(BranchService branches) : ControllerBase
 {
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -19,6 +19,7 @@ public sealed class BranchesController(BranchService branches) : ControllerBase
     public sealed record CreateBranchRequest([Required] string Name, [Required] string Address, string? Phone,
         [Range(0, 1000)] int ServiceBayCount = 0);
 
+    [Authorize(Roles = nameof(UserRole.Owner))]
     [HttpPatch("{id:guid}/service-bays")]
     public async Task<IActionResult> ChangeBays(Guid id, [FromBody] List<BayChange> changes, CancellationToken ct)
     {
@@ -52,6 +53,7 @@ public sealed class BranchesController(BranchService branches) : ControllerBase
         return branch is null ? NotFound() : Ok(branch);
     }
 
+    [Authorize(Roles = nameof(UserRole.Owner))]
     [HttpPost]
     public async Task<ActionResult<Branch>> Create(CreateBranchRequest request, CancellationToken ct)
     {
@@ -60,6 +62,7 @@ public sealed class BranchesController(BranchService branches) : ControllerBase
         return CreatedAtAction(nameof(Get), new { id = branch.Id }, branch);
     }
 
+    [Authorize(Roles = nameof(UserRole.Owner))]
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> Update(Guid id, BranchRequest request, CancellationToken ct)
     {
@@ -68,6 +71,7 @@ public sealed class BranchesController(BranchService branches) : ControllerBase
         return updated ? NoContent() : NotFound();
     }
 
+    [Authorize(Roles = nameof(UserRole.Owner))]
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {

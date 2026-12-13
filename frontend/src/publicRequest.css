@@ -297,6 +297,8 @@
 }
 
 .client-current p { margin-top: 7px; }
+.client-current-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.client-site .client-refresh { padding: 8px 10px; gap: 6px; font-size: 13px; }
 .client-current-heading,
 .client-history-heading {
   display: flex;
