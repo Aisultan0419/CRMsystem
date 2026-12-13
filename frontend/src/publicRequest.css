@@ -297,6 +297,33 @@
 }
 
 .client-current p { margin-top: 7px; }
+.client-current-heading,
+.client-history-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.client-history-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(580px, calc(100% - 32px));
+  max-height: 90dvh;
+  margin: auto;
+  padding: 22px;
+  overflow-y: auto;
+  border: 1px solid var(--client-border);
+  border-radius: 16px;
+  background: #fff;
+  color: var(--client-ink);
+  overflow-wrap: anywhere;
+}
+
+.client-history-dialog::backdrop { background: #22283165; }
+.client-history-dialog h2 { margin: 0; font-size: 20px; font-weight: 730; }
+.client-history-dialog .client-history-context { margin: 8px 0 16px; color: var(--client-muted); }
 .client-record .request-status { white-space: normal; }
 .client-record .client-offer {
   padding: 16px;
@@ -308,6 +335,14 @@
 .client-offer p,
 .client-offer form { margin-top: 8px; }
 .client-message { white-space: pre-wrap; }
+.client-vehicle-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.client-vehicle-fields dt { color: var(--client-muted); font-size: 13px; }
+.client-vehicle-fields dd { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
 .client-assignment ul { list-style: disc; padding-left: 18px; }
 .client-assignment p + p, .client-assignment ul { margin-top: 6px; }
 .client-history { margin: 12px 0 0 5px; border-left: 1px solid #dfd7cb; }

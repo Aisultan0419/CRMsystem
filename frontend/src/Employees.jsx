@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import useEmployeePageSize from './useEmployeePageSize'
+import useResponsivePageSize from './useResponsivePageSize'
 import EmployeeDialog from './EmployeeDialog'
 import { listEmployees, roles, errorMessage } from './api/employees'
 import './employees.css'
 
 export default function Employees() {
-  const [query, setQuery] = useState({ page: 1, pageSize: 1, search: '', role: '' })
-  const listRef = useRef(null)
-  const footerRef = useRef(null)
-  useEmployeePageSize(listRef, footerRef, setQuery)
+  const [query, setQuery] = useState({ page: 1, pageSize: 0, search: '', role: '' })
+  useResponsivePageSize(setQuery)
+  const queryRef = useRef(query)
+  queryRef.current = query
   const [revision, setRevision] = useState(0)
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
@@ -23,7 +23,8 @@ export default function Employees() {
       listEmployees(query).then(result => {
         if (!current) return
         const last = Math.max(1, result.totalPages)
-        if (query.page > last) setQuery({ ...query, page: last })
+        if (query.page > last) setQuery(current => current === queryRef.current
+          ? { ...current, page: last } : current)
         else setData(result)
       }).catch(failure => { if (current) setError(failure) })
     }, 350)
@@ -52,7 +53,7 @@ export default function Employees() {
         </select></label>
       </div>
       {notice && <p role="status" className="notice">{notice}</p>}
-      <div ref={listRef} aria-busy={!data && !error}>
+      <div className="paginated-list" aria-busy={!data && !error}>
       {error ? <div role="alert"><p className="login-error">{errorMessage(error)}</p>
         <button className="secondary" onClick={() => setRevision(n => n + 1)}>Повторить</button></div>
         : !data ? <p role="status">Загрузка сотрудников…</p>
@@ -67,7 +68,7 @@ export default function Employees() {
                 : <button className="secondary" onClick={() => open('activate', person)}>Активировать</button>}</div></td>
           </tr>)}</tbody></table></>}
       </div>
-      <footer ref={footerRef}><span>Всего сотрудников — {data?.totalCount ?? '…'}</span>
+      <footer><span>Всего сотрудников — {data?.totalCount ?? '…'}</span>
         <nav aria-label="Страницы списка">
           <button className="secondary" disabled={!data || data.page <= 1} onClick={() => setQuery({ ...query, page: data.page - 1 })}>Назад</button>
           <span>{data ? data.page + ' из ' + Math.max(1, data.totalPages) : '…'}</span>

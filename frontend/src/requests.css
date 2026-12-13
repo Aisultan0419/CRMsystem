@@ -130,3 +130,22 @@
 
 .requests header .request-refresh { width:auto; min-height:36px; padding:6px 10px; font-size:13px; gap:6px; }
 .request-refresh svg { flex-shrink:0; }
+.request-vehicle-fields { display:grid; gap:4px; margin:0; min-width:0; }
+.request-vehicle-fields > div { min-width:0; }
+.requests .request-vehicle-fields dt { margin:0; color:#626d79; font-size:12px; }
+.requests .request-vehicle-fields dd { margin:0; font-size:14px; font-weight:650; overflow-wrap:anywhere; }
+.request-summary .request-awaiting-departure {
+  width:fit-content;
+  padding:5px 9px;
+  border:1px solid #e6ac45;
+  border-radius:7px;
+  background:#fff0cc;
+  color:#795200;
+  font-weight:700;
+}
+.request-control-bar .request-release-highlight {
+  border:1px solid #b76a00;
+  background:#f59e0b;
+  box-shadow:0 0 0 3px #f59e0b26;
+  color:#292d32;
+}

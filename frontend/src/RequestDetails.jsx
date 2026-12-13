@@ -52,7 +52,12 @@ export default function RequestDetails({ requestId }) {
       <p className="request-meta">Создана <time dateTime={data.createdAt}>{requestDate(data.createdAt)}</time></p>
       <section className="directory request-sheet">
         <div className="request-summary">
-          <div><span className="request-eyebrow">Автомобиль</span><h2>{data.vehicleMake} {data.vehicleModel}</h2></div>
+          <div><h2>Автомобиль</h2>
+            <dl className="request-vehicle-fields">
+              <div><dt>Марка</dt><dd>{data.vehicleMake}</dd></div>
+              <div><dt>Модель</dt><dd>{data.vehicleModel}</dd></div>
+            </dl>
+          </div>
           <div><span className="request-eyebrow">Клиент</span><strong>{data.customerName}</strong><a className="request-phone" href={'tel:' + data.customerPhone.replace(/[^\d+]/g, '')}>{data.customerPhone}</a></div>
           <div className="request-branch"><span className="request-eyebrow">Филиал</span><strong>{data.branch.name}</strong><p>{data.branchAddress}</p>{data.branchPhone ? <a href={'tel:' + data.branchPhone.replace(/[^\d+]/g, '')}>{data.branchPhone}</a> : <p>Телефон не указан</p>}</div>
           {assignmentBlock}

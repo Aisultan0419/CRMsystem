@@ -6,6 +6,7 @@
 .employees button { width:auto; margin:0; }
 .directory,.employees dialog { background:white; border:1px solid #e0e4e8; border-radius:18px; padding:clamp(16px,3vw,32px); }
 .directory { padding:16px; }
+.paginated-list { max-height:calc(100dvh - 330px); min-height:1px; overflow-y:auto; overscroll-behavior:contain; }
 .filters { align-items:end; margin-bottom:12px; }
 .filters label { margin-bottom:0; }
 .employees .filters :is(input,select) { min-height:40px; padding:8px 12px; }
@@ -34,7 +35,7 @@
 .employees dialog label { margin:14px 0; }
 .employees dialog .actions { margin-top:24px; justify-content:flex-end; }
 @media(max-width:760px) {
-  .employees table,.employees tbody,.employees td { display:block; }
+.employees table,.employees tbody,.employees td { display:block; }
   .employees thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
   .employees tr { display:grid; grid-template-columns:1fr auto; align-items:center; gap:10px; padding:16px 0; border-top:1px solid #e0e4e8; }
   .employees td { border:0; padding:0; }
@@ -42,6 +43,7 @@
   .employees td:first-child,.employees td:last-child { grid-column:1/-1; }
 }
 @media(max-width:500px) {
+  .paginated-list { max-height:calc(100dvh - 370px); }
   .employees header button { width:100%; }
   .employees dialog { margin:auto 0 0; width:100%; max-width:100%; border-radius:18px 18px 0 0; padding-bottom:max(20px,env(safe-area-inset-bottom)); }
 }

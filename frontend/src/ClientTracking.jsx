@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { apiRequest } from './api/client'
 import { requestDate, requestStatuses } from './api/requests'
 import { BranchContact, ClientSite } from './ClientSite'
@@ -29,6 +29,35 @@ function SecretLink() {
       </div>
       <small role="status">{notice}</small>
     </section>
+  )
+}
+
+function ClientHistory({ history, number }) {
+  const dialog = useRef(null)
+
+  return (
+    <>
+      <button type="button" className="client-button client-button-secondary"
+        aria-haspopup="dialog" onClick={() => dialog.current.showModal()}>
+        История заявки
+      </button>
+      <dialog ref={dialog} className="client-history-dialog" aria-labelledby="client-history-title"
+        onClick={event => { if (event.target === dialog.current) dialog.current.close() }}>
+        <div className="client-history-heading">
+          <h2 id="client-history-title">История заявки</h2>
+          <button type="button" className="client-button client-button-secondary"
+            autoFocus onClick={() => dialog.current.close()}>Закрыть</button>
+        </div>
+        <p className="client-history-context">Заявка № {number}</p>
+        {history.length ? <ol className="client-history">{history.map((event, i) =>
+          <li key={i}>
+            <strong>{requestStatuses[event.status]}</strong>
+            <small>{requestDate(event.at)}</small>
+            <p className="client-message">{event.message}</p>
+          </li>
+        )}</ol> : <p>История заявки пока пуста.</p>}
+      </dialog>
+    </>
   )
 }
 
@@ -86,7 +115,10 @@ export default function ClientTracking({ companyId, requestId }) {
         <div className="client-layout">
           <article className="client-panel client-record">
             <section className="client-current">
-              <RequestStatus status={data.status} />
+              <div className="client-current-heading">
+                <RequestStatus status={data.status} />
+                <ClientHistory history={data.history} number={data.number} />
+              </div>
               <p>{guidance[data.status]}</p>
             </section>
             {replyError && <p className="client-error" role="alert">{replyError}</p>}
@@ -108,19 +140,13 @@ export default function ClientTracking({ companyId, requestId }) {
               </form>}
             </section>}
             <section>
-              <h2>{data.vehicleMake} {data.vehicleModel}</h2>
+              <h2>Автомобиль</h2>
+              <dl className="client-vehicle-fields">
+                <div><dt>Марка</dt><dd>{data.vehicleMake}</dd></div>
+                <div><dt>Модель</dt><dd>{data.vehicleModel}</dd></div>
+              </dl>
               <p className="client-message">{data.description}</p>
               {data.photos.length > 0 && <div className="employees requests"><RequestPhotoGallery photos={data.photos} onRefresh={refresh} /></div>}
-            </section>
-            <section>
-              <h2>История заявки</h2>
-              <ol className="client-history">{data.history.map((e, i) =>
-                <li key={i}>
-                  <strong>{requestStatuses[e.status]}</strong>
-                  <small>{requestDate(e.at)}</small>
-                  <p className="client-message">{e.message}</p>
-                </li>
-              )}</ol>
             </section>
           </article>
           <aside className="client-sidebar">

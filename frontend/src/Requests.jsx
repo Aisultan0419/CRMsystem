@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import useEmployeePageSize from './useEmployeePageSize'
+import useResponsivePageSize from './useResponsivePageSize'
 import { listRequests, listRequestBranches, requestStatuses, requestDate, requestError } from './api/requests'
 import RequestStatus from './RequestStatus'
 import './employees.css'
@@ -8,10 +8,8 @@ import './requests.css'
 function initialQuery() {
   const params = new URLSearchParams(window.location.search)
   const page = Number(params.get('page'))
-  const pageSize = Number(params.get('pageSize'))
   return {
     page: Number.isInteger(page) && page > 0 && page <= 21474836 ? page : 1,
-    pageSize: Number.isInteger(pageSize) && pageSize > 0 && pageSize <= 30 ? pageSize : 1,
     search: (params.get('search') || '').slice(0, 200),
     status: Object.hasOwn(requestStatuses, params.get('status')) ? params.get('status') : '',
     branchId: /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(params.get('branchId') || '') ? params.get('branchId') : '',
@@ -19,10 +17,10 @@ function initialQuery() {
 }
 
 export default function Requests() {
-  const [query, setQuery] = useState(initialQuery)
-  const listRef = useRef(null)
-  const footerRef = useRef(null)
-  useEmployeePageSize(listRef, footerRef, setQuery, { rowSelector: '.request-row', estimatedHeaderHeight: 0 })
+  const [query, setQuery] = useState(() => ({ ...initialQuery(), pageSize: 0 }))
+  useResponsivePageSize(setQuery)
+  const queryRef = useRef(query)
+  queryRef.current = query
   const [data, setData] = useState(null)
   const [branches, setBranches] = useState([])
   const [branchFailure, setBranchFailure] = useState(null)
@@ -51,7 +49,8 @@ export default function Requests() {
       listRequests(query, controller.signal).then(result => {
         if (controller.signal.aborted) return
         const last = Math.max(1, result.totalPages)
-        if (query.page > last) setQuery(current => ({ ...current, page: last }))
+        if (query.page > last) setQuery(current => current === queryRef.current
+          ? { ...current, page: last } : current)
         else setData(result)
       }).catch(failure => { if (!controller.signal.aborted) setError(failure) })
     }, 350)
@@ -85,7 +84,7 @@ export default function Requests() {
       </div>
       {branchFailure && <div role="alert"><p className="login-error">Не удалось загрузить фильтр филиалов. {requestError(branchFailure)}</p>
         <button className="secondary" onClick={() => setRevision(value => value + 1)}>Повторить</button></div>}
-      <div ref={listRef} aria-busy={!data && !error}>
+      <div className="paginated-list" aria-busy={!data && !error}>
         {error ? <div role="alert"><p className="login-error">{requestError(error)}</p>
           <button className="secondary" onClick={() => setRevision(value => value + 1)}>Повторить</button></div>
           : !data ? <p role="status">Загрузка заявок…</p>
@@ -94,12 +93,18 @@ export default function Requests() {
               : <div className="request-list">{data.items.map(request =>
                 <a className="request-row" key={request.id} href={`/requests/${request.id}?${returnQuery}`}>
                   <div><small>Заявка № {request.number}</small><strong>{request.customerName}</strong><small>{request.customerPhone}</small></div>
-                  <div><strong>{request.vehicleMake} {request.vehicleModel}</strong><small>{request.branch.name}</small></div>
+                  <div>
+                    <dl className="request-vehicle-fields">
+                      <div><dt>Марка</dt><dd>{request.vehicleMake}</dd></div>
+                      <div><dt>Модель</dt><dd>{request.vehicleModel}</dd></div>
+                    </dl>
+                    <small>{request.branch.name}</small>
+                  </div>
                   <RequestStatus status={request.status} />
                   <time dateTime={request.createdAt}>{requestDate(request.createdAt)}</time>
                 </a>)}</div>}
       </div>
-      <footer ref={footerRef}>
+      <footer>
         <span>Всего заявок — {data?.totalCount ?? '…'}</span>
         <nav aria-label="Страницы заявок">
           <button className="secondary" disabled={!data || data.page <= 1} onClick={() => setQuery({ ...query, page: data.page - 1 })}>Назад</button>

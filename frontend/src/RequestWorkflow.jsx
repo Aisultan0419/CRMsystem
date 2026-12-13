@@ -27,6 +27,7 @@ function History({ events }) {
 export default function RequestWorkflow({ request, onRefresh, children }) {
   const dialog = useRef(null)
   const w = request.workflow
+  const awaitingDeparture = w.status === 5 && w.holdsBay
   const [action, setAction] = useState('')
   const [type, setType] = useState(0)
   const [busy, setBusy] = useState(false)
@@ -94,12 +95,14 @@ export default function RequestWorkflow({ request, onRefresh, children }) {
     <span className="request-eyebrow">Назначения</span>
     <strong>{w.assigned.length === 1 ? w.assigned[0].name : `Сотрудники: ${w.assigned.length}`}</strong>
     <span>{bay ? `Бокс № ${bay.number}` : 'Бокс не назначен'}{w.holdsBay && ' · занят'}</span>
+    {awaitingDeparture && <span className="request-awaiting-departure">Ожидает выезда</span>}
     <span className="request-assignment-hint">Посмотреть назначения →</span>
   </button>
   const operations = (primary || secondary.length > 0) && <div className="request-control-bar" role="group" aria-label="Операции над заявкой">
     <div className="request-main-actions">
       {primary && <button disabled={busy} onClick={() => openAction(primary[0])}>{primary[1]}</button>}
-      {secondary.map(([key, label]) => <button type="button" className="secondary" key={key} disabled={busy}
+      {secondary.map(([key, label]) => <button type="button"
+        className={key === 'release-bay' && awaitingDeparture ? 'request-release-highlight' : 'secondary'} key={key} disabled={busy}
         onClick={() => openAction(key)}>{label}</button>)}
     </div>
   </div>
