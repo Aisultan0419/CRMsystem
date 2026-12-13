@@ -57,18 +57,23 @@ builder.Services.AddRateLimiter(options =>
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
 });
 
-var frontendOrigin = builder.Configuration["Frontend:Origin"]
-    ?? (builder.Environment.IsDevelopment() ? "http://localhost:5173" : null);
-if (!string.IsNullOrWhiteSpace(frontendOrigin))
+var frontendOrigins = builder.Configuration.GetSection("Frontend:Origins").Get<string[]>()
+    ?? Array.Empty<string>();
+if (frontendOrigins.Length == 0)
+    throw new InvalidOperationException(
+        "Frontend origins are missing. Set Frontend:Origins (for example, Frontend__Origins__0).");
+
+foreach (var frontendOrigin in frontendOrigins)
 {
     if (!Uri.TryCreate(frontendOrigin, UriKind.Absolute, out var origin)
         || (origin.Scheme != "https" && origin.Scheme != "http")
         || frontendOrigin != origin.GetLeftPart(UriPartial.Authority))
-        throw new InvalidOperationException("Frontend:Origin must be an HTTP(S) origin without a path or trailing slash.");
-
-    builder.Services.AddCors(options => options.AddPolicy("Frontend", policy =>
-        policy.WithOrigins(frontendOrigin).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
+        throw new InvalidOperationException(
+            $"Frontend origin '{frontendOrigin}' must be an HTTP(S) origin without a path or trailing slash.");
 }
+
+builder.Services.AddCors(options => options.AddPolicy("Frontend", policy =>
+    policy.WithOrigins(frontendOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 
 builder.Services.AddSwaggerGen();
 
@@ -96,8 +101,7 @@ app.Use(async (context, next) =>
     }
     await next();
 });
-if (!string.IsNullOrWhiteSpace(frontendOrigin))
-    app.UseCors("Frontend");
+app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();
