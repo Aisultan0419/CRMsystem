@@ -77,6 +77,7 @@ export default function PublicRequest({ companyId }) {
   const renderField = ({ name, label, type = 'text', ...attributes }) => (
     <label key={name}>{label}
       <input name={name} type={type} {...attributes} {...validation(name)} required />
+      {name === 'customerPhone' && <small>Укажите настоящий номер телефона — он нужен, чтобы отправлять уведомления по заявке.</small>}
       {error(name)}
     </label>
   )
