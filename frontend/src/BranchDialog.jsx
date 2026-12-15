@@ -39,10 +39,10 @@ export default function BranchDialog({ mode, branch, onClose, onSaved }) {
     <h2 id="branch-title">{titles[mode]}</h2>
     <form onSubmit={submit}><fieldset disabled={busy}>
       {deleting ? <p>Филиал «{branch.name}» исчезнет из списка активных филиалов.</p> : <>
-        {mode === 'create' && <label>Количество боксов<input name="bayCount" type="number" min="0" max="1000" required defaultValue="0" /></label>}
         <label>Название<input name="name" required defaultValue={branch?.name} /></label>
         <label>Адрес<input name="address" required defaultValue={branch?.address} /></label>
-        <label>Телефон (необязательно)<input name="phone" type="tel" defaultValue={branch?.phone || ''} /></label>
+        <label>Телефон <span className="optional">· необязательно</span><input name="phone" type="tel" defaultValue={branch?.phone || ''} /></label>
+        {mode === 'create' && <label>Количество боксов<input name="bayCount" type="number" min="0" max="1000" required defaultValue="0" /></label>}
       </>}
       {error && <p className="login-error" role="alert">{error}</p>}
       <div className="actions"><button type="button" className="secondary" onClick={onClose}>Отмена</button>

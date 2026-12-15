@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import ClientTracking from './ClientTracking'
 import PublicRequest from './PublicRequest.jsx'
 import { login } from './api/auth'
@@ -12,7 +12,7 @@ import Dashboard from './Dashboard'
 import Requests from './Requests'
 import RequestDetails from './RequestDetails'
 import { InstallApp } from './Pwa'
-import { Boxlane } from './Ui'
+import { Boxlane, Icon } from './Ui'
 
 export default function App() {
   const path = window.location.pathname.replace(/\/$/, '')
@@ -33,9 +33,14 @@ export default function App() {
 function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [visible, setVisible] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const submitting = useRef(false)
+  useEffect(() => {
+    const motion = '/assets/motion/motion.js'
+    import(/* @vite-ignore */ motion).catch(() => document.documentElement.classList.add('m-enter-done'))
+  }, [])
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -60,36 +65,63 @@ function Login() {
   }
 
   return (
-    <main className="login-page">
-      <section className="panel login-card" aria-labelledby="login-title">
-        <Boxlane />
-        <h1 id="login-title">Вход в систему</h1>
-        <p className="login-description">Введите данные своей рабочей учётной записи.</p>
-        <form onSubmit={handleSubmit} aria-busy={loading}>
-          <div>
-            <label htmlFor="email">Email</label>
-            <input id="email" name="email" type="email" autoComplete="username"
-              placeholder="name@company.ru" required value={email}
-              onChange={event => setEmail(event.target.value)} disabled={loading}
-              aria-describedby={error ? 'login-error' : undefined} />
+    <>
+      <a className="skip-link" href="#email">К форме входа</a>
+      <main className="login-page">
+        <section className="hero hero--split" data-enter="" aria-labelledby="login-title">
+          <div className="wrap">
+            <div className="hero-text login-split">
+              <div className="login-card">
+                <Boxlane />
+                <h1 id="login-title" data-enter-whole="">Вход в систему</h1>
+                <p className="login-description">Используйте рабочую учётную запись автосервиса.</p>
+                <form onSubmit={handleSubmit} aria-busy={loading}>
+                  <span role="status" className="sr-only">{loading ? 'Входим в систему…' : ''}</span>
+                  <div>
+                    <label htmlFor="email">Электронная почта</label>
+                    <div className="login-input">
+                      <Icon name="mail" />
+                      <input id="email" name="email" type="email" autoComplete="username"
+                        placeholder="name@company.ru" required value={email}
+                        onChange={event => setEmail(event.target.value)} disabled={loading}
+                        aria-describedby={error ? 'login-error' : undefined} />
+                    </div>
+                  </div>
+                  <div>
+                    <label htmlFor="password">Пароль</label>
+                    <div className="login-input">
+                      <Icon name="password" />
+                      <input id="password" name="password" type={visible ? 'text' : 'password'} autoComplete="current-password"
+                        placeholder="Введите пароль" required value={password}
+                        onChange={event => setPassword(event.target.value)} disabled={loading}
+                        aria-describedby={error ? 'login-error' : undefined} />
+                      <button className="quiet icon-button" type="button" onClick={() => setVisible(value => !value)}
+                        aria-label={visible ? 'Скрыть пароль' : 'Показать пароль'} disabled={loading}>
+                        <Icon name={visible ? 'hide' : 'show'} size={18} />
+                      </button>
+                    </div>
+                  </div>
+                  {(apiConfigurationError || error) && (
+                    <p id="login-error" className="login-error" role="alert">{apiConfigurationError || error}</p>
+                  )}
+                  <button className="btn login-submit" type="submit" disabled={loading || Boolean(apiConfigurationError)}>
+                    {loading && <span className="spinner" aria-hidden="true" />}
+                    {loading ? 'Входим…' : 'Войти'}
+                    {!loading && <Icon name="forward" />}
+                  </button>
+                </form>
+                <InstallApp />
+              </div>
+              <div className="hero__media login-bay">
+                <img src="/service-bay.jpg" alt="" width="1122" height="1402" fetchPriority="high"
+                  srcSet="/service-bay-720.jpg 720w, /service-bay.jpg 1122w"
+                  sizes="(max-width: 540px) calc(100vw - 48px), (max-width: 860px) 500px, max(42vw, 80vh)"
+                  data-source="illustration" data-subject="Автомобиль в боксе" />
+              </div>
+            </div>
           </div>
-          <div>
-            <label htmlFor="password">Пароль</label>
-            <input id="password" name="password" type="password" autoComplete="current-password"
-              placeholder="Введите пароль" required value={password}
-              onChange={event => setPassword(event.target.value)} disabled={loading}
-              aria-describedby={error ? 'login-error' : undefined} />
-          </div>
-          {(apiConfigurationError || error) && (
-            <p id="login-error" className="login-error" role="alert">{apiConfigurationError || error}</p>
-          )}
-          <button className="login-submit" type="submit" disabled={loading || Boolean(apiConfigurationError)}>
-            {loading && <span className="spinner" aria-hidden="true" />}
-            {loading ? 'Входим…' : 'Войти'}
-          </button>
-        </form>
-        <InstallApp />
-      </section>
-    </main>
+        </section>
+      </main>
+    </>
   )
 }

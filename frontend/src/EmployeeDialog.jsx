@@ -49,8 +49,8 @@ export default function EmployeeDialog({ mode, employee, onClose, onSaved }) {
     <h2 id="dialog-title">{title}</h2>
     <form onSubmit={submit}><fieldset disabled={busy}>
       {changingStatus ? <p>Сотрудник <strong>{employee.fullName}</strong> {activating ? 'снова сможет входить в систему.' : 'потеряет доступ к системе.'}</p> : <>
-        <label>ФИО<input name="fullName" required defaultValue={employee?.fullName} /></label>
-        <label>Email<input name="email" type="email" required defaultValue={employee?.email} /></label>
+        <label>Фамилия, имя и отчество<input name="fullName" required defaultValue={employee?.fullName} /></label>
+        <label>Электронная почта<input name="email" type="email" required defaultValue={employee?.email} /></label>
         <label>Роль<select name="role" defaultValue={employee?.role}>
           {Object.entries(roles).filter(([role]) => owner || role !== 'Manager').map(([key, value]) => <option key={key} value={key}>{value}</option>)}
         </select></label>

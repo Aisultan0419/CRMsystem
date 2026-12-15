@@ -3,7 +3,7 @@ import { getRequest, getWorkflow, changeRequest, requestDate, requestError } fro
 import RequestWorkflow from './RequestWorkflow'
 import RequestStatus from './RequestStatus'
 import RequestPhotoGallery from './RequestPhotoGallery'
-import { Icon } from './Ui'
+import { Avatar, Icon } from './Ui'
 import './requests.css'
 
 export default function RequestDetails({ requestId }) {
@@ -54,25 +54,40 @@ export default function RequestDetails({ requestId }) {
         </div>
         {historyButton}
       </header>
-      <section className="directory request-sheet">
-        <div className="request-summary">
-          <div><h2>Автомобиль</h2>
-            <strong>{data.vehicleMake} {data.vehicleModel}</strong>
-          </div>
-          <div><h2>Клиент</h2><strong>{data.customerName}</strong><a href={'tel:' + data.customerPhone.replace(/[^\d+]/g, '')}>{data.customerPhone}</a></div>
-          <div><h2>Филиал</h2><strong>{data.branch.name}</strong><p>{data.branchAddress}</p>{data.branchPhone ? <a href={'tel:' + data.branchPhone.replace(/[^\d+]/g, '')}>{data.branchPhone}</a> : <p>Телефон не указан</p>}</div>
-          {assignmentBlock}
-        </div>
-        {workSummary}
-        <div className="request-content">
+      <div className="request-sheet">
+        <article className="request-content">
+          <header className="vehicle-heading">
+            <span className="vehicle-icon"><Icon name="car" size={24} /></span>
+            <div><h2>Автомобиль</h2><strong>{data.vehicleMake} {data.vehicleModel}</strong></div>
+          </header>
+          {workSummary}
           <section className="request-description"><h2>Описание проблемы</h2><p>{data.description}</p></section>
-          <section className="request-photos"><h2>Фотографии <span className="request-count">{data.photos.length}</span></h2>
+          <section className="request-photos">
+            <h2>Фотографии <span className="count">{data.photos.length}</span></h2>
             <RequestPhotoGallery photos={data.photos} onRefresh={() => setRevision(value => value + 1)} />
           </section>
-        </div>
-        {operations}
-      </section>
-
+          {operations}
+        </article>
+        <aside className="request-summary">
+          <section>
+            <h2><Icon name="person" />Клиент</h2>
+            <div className="person-cell">
+              <Avatar name={data.customerName} />
+              <div>
+                <strong>{data.customerName}</strong>
+                <a href={'tel:' + data.customerPhone.replace(/[^\d+]/g, '')}>{data.customerPhone}</a>
+              </div>
+            </div>
+          </section>
+          {assignmentBlock}
+          <section>
+            <h2><Icon name="location" />Филиал</h2>
+            <strong>{data.branch.name}</strong>
+            <p>{data.branchAddress}</p>
+            {data.branchPhone ? <a href={'tel:' + data.branchPhone.replace(/[^\d+]/g, '')}>{data.branchPhone}</a> : <p>Телефон не указан</p>}
+          </section>
+        </aside>
+      </div>
     </>}</RequestWorkflow>}
   </main>
 }

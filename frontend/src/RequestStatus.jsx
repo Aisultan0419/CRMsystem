@@ -1,4 +1,7 @@
 import { requestDate, requestStatuses } from './api/requests'
+import { Icon } from './Ui'
+
+const statusIcons = ['new', 'reviewing', 'work', 'remote', 'rejected', 'closed', 'awaiting', 'planned']
 
 export function RequestInterval({ start, end }) {
   return start && end ? <p className="request-interval">
@@ -6,6 +9,10 @@ export function RequestInterval({ start, end }) {
   </p> : null
 }
 
-export default function RequestStatus({ status }) {
-  return <span className={'badge request-status status-' + status}>{requestStatuses[status] ?? 'Неизвестный статус'}</span>
+export default function RequestStatus({ status, compact }) {
+  const short = compact && status === 6
+  return <span className={'badge request-status status-' + status} title={short ? requestStatuses[status] : undefined}>
+    {statusIcons[status] && <Icon name={statusIcons[status]} size={14} />}
+    {short ? 'Ждёт ответа клиента' : requestStatuses[status] ?? 'Неизвестный статус'}
+  </span>
 }

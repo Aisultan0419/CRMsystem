@@ -22,10 +22,12 @@ function SecretLink() {
   }
   return (
     <section className="client-link-panel">
-      <h2>Ссылка на заявку</h2>
+      <h2><Icon name="requests" />Ссылка на заявку</h2>
       <p>Сохраните ссылку, чтобы вернуться к заявке и ответить автосервису.</p>
       <div className="client-actions">
-        <button className="secondary" onClick={copy}>Скопировать ссылку</button>
+        <button className="secondary" onClick={copy}>
+          <Icon name={notice === 'Ссылка скопирована' ? 'check' : 'copy'} size={16} />Скопировать ссылку
+        </button>
       </div>
       <small role="status">{notice}</small>
     </section>
@@ -43,11 +45,9 @@ function ClientHistory({ history, number }) {
       </button>
       <dialog ref={dialog} className="client-history-dialog" aria-labelledby="client-history-title"
         onClick={event => { if (event.target === dialog.current) dialog.current.close() }}>
-        <div className="request-dialog-heading">
-          <h2 id="client-history-title">История заявки</h2>
-          <button type="button" className="secondary"
-            autoFocus onClick={() => dialog.current.close()}>Закрыть</button>
-        </div>
+        <h2 id="client-history-title">История заявки <span className="count">{history.length}</span></h2>
+        <button type="button" className="quiet icon-button modal-close" aria-label="Закрыть"
+          autoFocus onClick={() => dialog.current.close()}><Icon name="close" size={19} /></button>
         <p className="request-dialog-context">Заявка № {number}</p>
         {history.length ? <ol className="request-timeline">{history.map((event, i) =>
           <li key={i}>
@@ -113,7 +113,7 @@ export default function ClientTracking({ companyId, requestId }) {
         </div>
       ) : (
         <div className="client-layout">
-          <article className="panel client-record">
+          <article className="client-record">
             <section className="client-current">
               <div className="client-current-heading">
                 <RequestStatus status={data.status} />
@@ -126,7 +126,7 @@ export default function ClientTracking({ companyId, requestId }) {
             </section>
             {replyError && <p className="client-error" role="alert">{replyError}</p>}
             {data.proposal && <section className={data.status === 6 ? 'client-offer' : ''}>
-              <h2>{data.status === 6 ? 'Предложение автосервиса' : data.status === 4 ? 'Последнее предложение' : 'Согласованные работы'}</h2>
+              <h2><Icon name="notes" />{data.status === 6 ? 'Предложение автосервиса' : data.status === 4 ? 'Последнее предложение' : 'Согласованные работы'}</h2>
               <strong>{types[data.proposal.type]}</strong>
               <p className="client-message">{data.proposal.message}</p>
               <RequestInterval start={data.start} end={data.end} />
@@ -136,14 +136,14 @@ export default function ClientTracking({ companyId, requestId }) {
                     <textarea name="message" maxLength={5000} rows={2} />
                   </label>
                   <div className="client-actions">
-                    <button value="accept">Подтвердить</button>
+                    <button value="accept"><Icon name="check" />Подтвердить</button>
                     <button className="secondary danger" value="decline">Отклонить</button>
                   </div>
                 </fieldset>
               </form>}
             </section>}
             <section>
-              <h2>Автомобиль</h2>
+              <h2><Icon name="car" />Автомобиль</h2>
               <dl className="client-vehicle-fields">
                 <div><dt>Марка</dt><dd>{data.vehicleMake}</dd></div>
                 <div><dt>Модель</dt><dd>{data.vehicleModel}</dd></div>
@@ -154,9 +154,9 @@ export default function ClientTracking({ companyId, requestId }) {
           </article>
           <aside className="client-sidebar">
             <SecretLink />
-            <section><h2>Филиал</h2><BranchContact branch={data.branch} /></section>
+            <section><h2><Icon name="location" />Филиал</h2><BranchContact branch={data.branch} /></section>
             {(data.bay != null || data.employees.length > 0) && <section className="client-assignment">
-              <h2>Бокс и специалисты</h2>
+              <h2><Icon name="bay" />Бокс и специалисты</h2>
               <p>{data.bay == null ? 'Бокс пока не назначен' : 'Бокс № ' + data.bay}</p>
               {data.employees.length ? <ul>{data.employees.map((name, i) => <li key={i}>{name}</li>)}</ul> : <p>Сотрудники пока не назначены</p>}
             </section>}

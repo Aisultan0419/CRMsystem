@@ -96,7 +96,7 @@ export default function PublicRequest({ companyId }) {
     <ClientSite company={service?.name} title="Запись в автосервис"
       description="Выберите филиал и опишите проблему с автомобилем.">
       <div className="client-layout">
-        <div className="panel">
+        <div className="client-intake">
           {!service ? error('form') || <p role="status">Загружаем филиалы…</p>
             : !service.branches.length ? <p>Сейчас нет филиалов, принимающих заявки.</p>
             : <form className="client-form" ref={form} onSubmit={submit} noValidate>
@@ -113,11 +113,11 @@ export default function PublicRequest({ companyId }) {
                   {branch && <div className="client-inline-branch"><BranchContact branch={branch} /></div>}
                 </div>
                 <fieldset>
-                  <legend>Ваши контакты</legend>
+                  <legend><Icon name="person" size={18} />Ваши контакты</legend>
                   <div className="client-field-pair">{contactFields.map(renderField)}</div>
                 </fieldset>
                 <fieldset>
-                  <legend>Автомобиль</legend>
+                  <legend><Icon name="car" size={18} />Автомобиль</legend>
                   <div className="client-field-pair">{vehicleFields.map(renderField)}</div>
                 </fieldset>
                 <label>Описание проблемы
@@ -127,17 +127,19 @@ export default function PublicRequest({ companyId }) {
                 </label>
                 <div className="client-upload">
                   <div className="client-upload-title">Фотографии <span>· необязательно</span></div>
-                  <div className="actions">
+                  <div className="upload-area">
                     <label className="file-picker">
-                      <Icon name="add" />Добавить фото
+                      <Icon name="upload" />Добавить фото
                       <input id="client-photos" type="file" multiple {...validation('photos')}
                         aria-describedby={errors.photos ? 'client-photo-hint photos-error' : 'client-photo-hint'}
                         accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif,image/gif,image/tiff,image/bmp,.heic,.heif"
                         onChange={selectPhotos} />
                     </label>
-                    <small role="status">{photos.length > 0 && `Выбрано фото — ${photos.length}`}</small>
+                    <div>
+                      <small role="status">{photos.length > 0 && `Выбрано фото — ${photos.length}`}</small>
+                      <small id="client-photo-hint">До {service.maxPhotos} фото, до {service.maxPhotoBytes / 1048576} МБ каждое. JPEG, PNG, WebP, HEIC, AVIF, GIF, TIFF или BMP.</small>
+                    </div>
                   </div>
-                  <small id="client-photo-hint">До {service.maxPhotos} фото, до {service.maxPhotoBytes / 1048576} МБ каждое. JPEG, PNG, WebP, HEIC, AVIF, GIF, TIFF или BMP.</small>
                   {error('photos')}
                   {photos.length > 0 && <ul className="client-files">{photos.map((file, i) =>
                     <li key={i}><span>{file.name}</span>
@@ -152,7 +154,7 @@ export default function PublicRequest({ companyId }) {
                 <div className="client-form-footer">
                   {error('form')}
                   <button type="submit" disabled={busy}>
-                    {busy ? 'Отправляем…' : 'Отправить заявку'}
+                    {busy ? 'Отправляем…' : 'Отправить заявку'}<Icon name="forward" />
                   </button>
                   <p>После отправки откроется страница отслеживания.</p>
                 </div>
@@ -161,7 +163,7 @@ export default function PublicRequest({ companyId }) {
         </div>
         <aside className="client-sidebar">
           <section className="client-branch-panel">
-            <h2>Ваш филиал</h2>
+            <h2><Icon name="location" />Ваш филиал</h2>
             {branch ? <BranchContact branch={branch} /> : <p>Выберите филиал, чтобы увидеть его контакты.</p>}
           </section>
           <section className="client-steps">

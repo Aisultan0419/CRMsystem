@@ -77,15 +77,15 @@ export default function RequestWorkflow({ request, onRefresh, children }) {
     <Icon name="history" />
     История заявки
   </button>
-  const assignmentBlock = <div className="request-assignment">
-    <h2>Назначения</h2>
-    <strong>{w.assigned.length === 1 ? w.assigned[0].name : `Сотрудники: ${w.assigned.length}`}</strong>
+  const assignmentBlock = <section className="request-assignment">
+    <h2><Icon name="assignment" />Назначения</h2>
+    <strong>{w.assigned.length === 1 ? w.assigned[0].name : w.assigned.length ? `Сотрудники: ${w.assigned.length}` : 'Сотрудники не назначены'}</strong>
     <span>{bay ? `Бокс № ${bay.number}` : 'Бокс не назначен'}{w.holdsBay && ' · занят'}</span>
     {awaitingDeparture && <span className="badge waiting">Ожидает выезда</span>}
     <button type="button" className="quiet" aria-haspopup="dialog" onClick={() => openAction('assignments-view')}>
       Посмотреть назначения <Icon name="next" />
     </button>
-  </div>
+  </section>
   const operations = (primary || secondary.length > 0) && <div className="request-control-bar" role="group" aria-label="Операции над заявкой">
     <div className="request-main-actions">
       {primary && <button disabled={busy} aria-haspopup="dialog" onClick={() => openAction(primary[0])}>{primary[1]}</button>}
@@ -94,17 +94,17 @@ export default function RequestWorkflow({ request, onRefresh, children }) {
         onClick={() => openAction(key)}>{label}</button>)}
     </div>
   </div>
-  const workSummary = w.proposalType != null && <div className="request-work-summary"><strong>{types[w.proposalType]}</strong><RequestInterval start={w.plannedStartAt} end={w.plannedEndAt} /></div>
+  const workSummary = w.proposalType != null && <div className="request-work-summary">
+    <Icon name={w.proposalType ? 'calendar' : 'remote'} size={20} />
+    <div><strong>{types[w.proposalType]}</strong><RequestInterval start={w.plannedStartAt} end={w.plannedEndAt} /></div>
+  </div>
 
   return <>
     {children({ historyButton, assignmentBlock, operations, workSummary })}
     {error && !selected && <p role="alert" className="login-error">{error}</p>}
     {selected && <Modal key={action} className="request-action-dialog" aria-labelledby="request-action-title"
       busy={busy} onDismiss={() => setAction('')}>
-      <div className="request-dialog-heading">
-        <h2 id="request-action-title">{selected[1]}{action === 'history' && <span className="request-count">{w.events.length}</span>}</h2>
-        {action === 'history' && <button className="secondary" onClick={() => setAction('')}>Закрыть</button>}
-      </div>
+      <h2 id="request-action-title">{selected[1]} {action === 'history' && <span className="count">{w.events.length}</span>}</h2>
       <p className="request-dialog-context">Заявка № {request.number} · {request.customerName}</p>
       {action === 'history' ? <History events={w.events} />
         : action === 'assignments-view' ? <><dl className="request-assignment-details">

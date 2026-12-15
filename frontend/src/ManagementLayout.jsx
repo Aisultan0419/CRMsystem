@@ -4,22 +4,88 @@ import { branchError, listBranches } from './api/branches'
 import './management.css'
 import { InstallApp } from './Pwa'
 import { Boxlane, Icon } from './Ui'
+import { roles } from './api/employees'
 
 const ManagementContext = createContext(null)
 export const useManagement = () => useContext(ManagementContext)
 
-function Navigation({ path, managesEmployees }) {
-  const links = [['/requests', 'Заявки'], ['/branches', 'Филиалы'], ['/dashboard', 'Рабочая панель']]
-  if (managesEmployees) links.push(['/employees', 'Сотрудники'])
-  return <nav className="section-links" aria-label="Разделы управления">{links.map(([url, name]) =>
-    <a key={url} href={url} aria-current={path === url ? 'page' : undefined}
-      title={url === '/employees' ? 'Управление сотрудниками' : undefined}>
-      <Icon name={url.slice(1)} />{name}
-    </a>)}<InstallApp /></nav>
+const sections = [
+  ['Рабочее место', [['requests', 'Заявки'], ['dashboard', 'Рабочая панель']]],
+  ['Управление', [['branches', 'Филиалы'], ['employees', 'Сотрудники']]],
+]
+
+function Navigation({ path, role, managesEmployees }) {
+  const roleName = role === 'Owner' ? 'Владелец' : roles[role] || 'Сотрудник'
+  return <>
+    <nav className="section-links" aria-label="Разделы управления">
+      {sections.map(([heading, links]) =>
+        <div key={heading}>
+          <p>{heading}</p>
+          {links.map(([id, name]) => id === 'employees' && !managesEmployees ? null :
+            <a key={id} href={'/' + id} aria-current={path === '/' + id ? 'page' : undefined}
+              aria-label={name} title={name}>
+              <Icon name={id} size={19} /><span>{name}</span>
+            </a>)}
+        </div>)}
+    </nav>
+    <InstallApp />
+    <a className="account-link" href="/" aria-label={roleName + ' · На страницу входа'}
+      title={roleName + ' · На страницу входа'}>
+      <span className="account-icon"><Icon name="person" size={18} /></span>
+      <span><strong>{roleName}</strong><small>На страницу входа</small></span>
+      <Icon name="open" size={15} />
+    </a>
+  </>
+}
+
+function WorkspaceShell({ path, role, managesEmployees, children }) {
+  const drawer = useRef(null)
+  const [open, setOpen] = useState(false)
+  const [compact, setCompact] = useState(() => {
+    try { return localStorage.getItem('boxlane:compact') === 'true' } catch { return false }
+  })
+
+  function toggleSidebar() {
+    setCompact(value => !value)
+    try { localStorage.setItem('boxlane:compact', String(!compact)) } catch { /* Local state still works. */ }
+  }
+
+  const nav = <Navigation path={path} role={role} managesEmployees={managesEmployees} />
+  const toggleLabel = compact ? 'Развернуть меню' : 'Свернуть меню'
+  return <div className={compact ? 'management compact' : 'management'}>
+    <a className="skip-link" href="#workspace">К содержимому</a>
+    <aside className="sidebar">
+      <div className="sidebar-heading">
+        <Boxlane compact={compact} />
+        <button type="button" className="quiet icon-button" aria-label={toggleLabel} title={toggleLabel}
+          aria-expanded={!compact} onClick={toggleSidebar}>
+          <Icon name={compact ? 'expand' : 'collapse'} size={18} />
+        </button>
+      </div>
+      {nav}
+    </aside>
+    <div className="management-content">
+      <div className="mobile-bar">
+        <Boxlane />
+        <button className="quiet" aria-haspopup="dialog" aria-expanded={open}
+          onClick={() => { drawer.current.showModal(); setOpen(true) }}>
+          <Icon name="menu" size={20} />Меню
+        </button>
+      </div>
+      <div id="workspace" tabIndex={-1}>{children}</div>
+    </div>
+    <dialog className="menu-drawer" ref={drawer} aria-label="Меню" onClose={() => setOpen(false)}>
+      <div className="sidebar-heading"><Boxlane />
+        <button className="quiet icon-button" aria-label="Закрыть меню" onClick={() => drawer.current.close()}>
+          <Icon name="close" size={21} />
+        </button>
+      </div>
+      {nav}
+    </dialog>
+  </div>
 }
 
 export default function ManagementLayout({ path, children }) {
-  const drawer = useRef(null)
   const [user, setUser] = useState(null)
   const [sessionError, setSessionError] = useState(null)
   const [branches, setBranches] = useState(null)
@@ -62,25 +128,7 @@ export default function ManagementLayout({ path, children }) {
   }, [path, user, managesEmployees])
   if (sessionError) return <main className="panel session-state"><p role="alert" className="login-error">{branchError(sessionError)}</p><button className="secondary" onClick={() => location.reload()}>Повторить</button></main>
   if (!user || (path === '/employees' && !managesEmployees)) return <p className="session-state" role="status">Загрузка…</p>
-  const nav = <Navigation path={path} managesEmployees={managesEmployees} />
   return <ManagementContext.Provider value={{ owner, branches, branchId, setBranchId, error, refreshBranches }}>
-    <div className="management">
-      <a className="skip-link" href="#workspace">К содержимому</a>
-      <aside className="sidebar"><Boxlane />{nav}</aside>
-      <div className="management-content">
-        <div className="mobile-bar">
-          <Boxlane />
-          <button className="secondary" aria-haspopup="dialog" onClick={() => drawer.current.showModal()}>
-            <Icon name="menu" />Меню
-          </button>
-        </div>
-        <div id="workspace" tabIndex={-1}>{children}</div>
-      </div>
-      <dialog className="menu-drawer" ref={drawer} aria-label="Меню">
-        <div className="drawer-heading"><Boxlane />
-          <button className="quiet" aria-label="Закрыть меню" onClick={() => drawer.current.close()}><Icon name="close" /></button>
-        </div>
-        {nav}
-      </dialog>
-    </div></ManagementContext.Provider>
+    <WorkspaceShell path={path} role={user.role} managesEmployees={managesEmployees}>{children}</WorkspaceShell>
+  </ManagementContext.Provider>
 }

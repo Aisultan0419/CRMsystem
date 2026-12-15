@@ -24,23 +24,27 @@ export default function BranchProfile({ branchId }) {
 
   return <main className="workspace branch-profile">
     <a className="back-link" href="/branches"><Icon name="back" />Все филиалы</a>
-    <header className="page-header"><h1>{branch?.name || 'Профиль филиала'}</h1>
+    <header className="page-header">
+      <div className="branch-title">
+        <h1>{branch?.name || 'Профиль филиала'}</h1>
+        {branch && !error && <span className={branch.isActive ? 'badge active' : 'badge'}>{branch.isActive ? 'Активен' : 'Неактивен'}</span>}
+      </div>
       {owner && branch && !error && <button className="secondary" aria-haspopup="dialog"
-        onClick={() => { setNotice(''); setEditing(true) }}>Изменить филиал</button>}
+        onClick={() => { setNotice(''); setEditing(true) }}><Icon name="edit" size={15} />Изменить филиал</button>}
     </header>
     {notice && <p role="status" className="notice">{notice}</p>}
     {error ? <section className="directory"><p className="login-error" role="alert">{branchError(error)}</p>
       {error.status !== 403 && error.status !== 404 && <button className="secondary" onClick={() => setRevision(n => n + 1)}>Повторить</button>}
-    </section> : branch ? <><section className="directory">
-      <dl className="branch-details">
-        <div><dt>Адрес</dt><dd>{branch.address}</dd></div>
-        <div><dt>Телефон</dt><dd>{branch.phone || 'Не указан'}</dd></div>
-        <div><dt>Статус</dt><dd className={branch.isActive ? 'badge active' : 'badge'}>{branch.isActive ? 'Активен' : 'Неактивен'}</dd></div>
-      </dl>
-    </section><ServiceBays branchId={branchId} bays={branch.serviceBays} onSaved={message => {
-      setNotice(message)
-      setRevision(n => n + 1)
-    }} /></> : <p role="status">Загрузка филиала…</p>}
+    </section> : branch ? <>
+      <div className="branch-details">
+        <p><Icon name="location" /><span className="sr-only">Адрес </span>{branch.address}</p>
+        <p><Icon name="phone" /><span className="sr-only">Телефон </span>{branch.phone || 'Телефон не указан'}</p>
+      </div>
+      <ServiceBays branchId={branchId} bays={branch.serviceBays} onSaved={message => {
+        setNotice(message)
+        setRevision(n => n + 1)
+      }} />
+    </> : <p role="status">Загрузка филиала…</p>}
     {editing && <BranchDialog mode="edit" branch={branch} onClose={() => setEditing(false)} onSaved={message => {
       refreshBranches()
       setEditing(false)

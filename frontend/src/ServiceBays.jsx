@@ -37,29 +37,31 @@ export default function ServiceBays({ branchId, bays, onSaved }) {
   }
 
   return <section className="bay-settings" aria-labelledby="bays-title" aria-busy={busy}>
-    <h2 id="bays-title">Боксы</h2>
-    {owner && <form className="bay-add" onSubmit={add}>
-      <label>Количество новых боксов<input name="count" type="number" min="1" max="1000" defaultValue="1" required /></label>
-      <button disabled={busy}><Icon name="add" />Добавить боксы</button>
-    </form>}
+    <header className="bay-heading">
+      <h2 id="bays-title">Боксы <span className="count">{bays.length}</span></h2>
+      {owner && <form className="bay-add" onSubmit={add}>
+        <label>Количество новых боксов<input name="count" type="number" min="1" max="1000" defaultValue="1" required /></label>
+        <button disabled={busy}><Icon name="add" />Добавить боксы</button>
+      </form>}
+    </header>
     {error && <p role="alert" className="login-error">{error}</p>}
     {busy && <p role="status">Сохранение…</p>}
     {bays.length === 0 ? <p>В филиале пока нет боксов.</p> :
-      <div className="bay-grid">{bays.map(bay => <article key={bay.id} className="directory">
-        <header className="bay-heading"><h3 id={'bay-' + bay.id}>Бокс № {bay.number}</h3>
-          <span className={bay.isBusy ? 'badge busy' : 'badge active'}>{bay.isBusy ? 'Занят' : 'Свободен'}</span>
-        </header>
+      <div className="bay-list">{bays.map(bay => <article key={bay.id}>
+        <h3 id={'bay-' + bay.id}><Icon name="bay" />Бокс № {bay.number}</h3>
+        <span className={bay.isBusy ? 'badge busy' : 'badge active'}>{bay.isBusy ? 'Занят' : 'Свободен'}</span>
         {editing === bay.id ? <form onSubmit={event => rename(event, bay)}>
           <label>Новый номер<input name="number" type="number" min="1" max="2147483647" defaultValue={bay.number} required autoFocus /></label>
           <div className="actions">
             <button type="button" className="secondary" disabled={busy} onClick={() => setEditing(null)}>Отмена</button>
             <button disabled={busy}>Сохранить</button>
           </div>
-        </form> : owner && <div className="actions">
-          <button className="secondary" disabled={busy} aria-describedby={'bay-' + bay.id}
-            onClick={() => setEditing(bay.id)}>Изменить номер</button>
-          <button className="quiet danger" disabled={busy || bay.isBusy} aria-describedby={'bay-' + bay.id}
-            aria-haspopup="dialog" onClick={() => setDeleting(bay)}>Удалить</button>
+        </form> : owner && <div className="actions row-actions">
+          <button className="quiet" disabled={busy} aria-describedby={'bay-' + bay.id}
+            onClick={() => setEditing(bay.id)}><Icon name="edit" size={15} />Изменить номер</button>
+          <button className="quiet icon-button row-danger" disabled={busy || bay.isBusy} aria-describedby={'bay-' + bay.id}
+            aria-label="Удалить" title={bay.isBusy ? 'Нельзя удалить занятый бокс' : 'Удалить'}
+            aria-haspopup="dialog" onClick={() => setDeleting(bay)}><Icon name="remove" /></button>
         </div>}
       </article>)}</div>}
     {deleting && <Modal aria-labelledby="delete-bay-title" onDismiss={() => setDeleting(null)}>

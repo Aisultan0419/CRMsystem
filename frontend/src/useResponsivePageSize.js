@@ -20,9 +20,10 @@ export default function useResponsivePageSize(setQuery) {
   }, [])
 
   useEffect(() => {
+    // Keep the page from a request's return link on first load. A resize starts a new page.
     setQuery(current => current.pageSize === pageSize
       ? current
-      : { ...current, pageSize, page: 1 })
+      : { ...current, pageSize, page: current.pageSize ? 1 : current.page })
   }, [pageSize, setQuery])
 
   return pageSize

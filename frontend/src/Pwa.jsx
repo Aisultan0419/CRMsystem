@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Icon } from './Ui'
 
 let pendingInstall = null
 window.addEventListener('beforeinstallprompt', event => {
@@ -33,7 +34,8 @@ export function InstallApp() {
   }
 
   return <div className="pwa-install"><button className="quiet" type="button" onClick={install}
-    aria-expanded={!prompt ? instructions : undefined}>Установить Boxlane</button>
+    aria-label="Установить Boxlane" title="Установить Boxlane"
+    aria-expanded={!prompt ? instructions : undefined}><Icon name="download" /><span>Установить Boxlane</span></button>
     {instructions && <p role="status">В Safari откройте меню «Поделиться», выберите «На экран Домой» и нажмите «Добавить».</p>}
   </div>
 }
