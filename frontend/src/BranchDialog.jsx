@@ -1,18 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { branchError, saveBranch, deleteBranch } from './api/branches'
+import { Modal } from './Ui'
 
 const titles = { create: 'Новый филиал', edit: 'Редактирование филиала', delete: 'Удалить филиал?' }
 
 export default function BranchDialog({ mode, branch, onClose, onSaved }) {
-  const dialog = useRef(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const deleting = mode === 'delete'
-  useEffect(() => {
-    const element = dialog.current
-    element.showModal()
-    return () => element.close()
-  }, [])
 
   async function submit(event) {
     event.preventDefault()
@@ -40,7 +35,7 @@ export default function BranchDialog({ mode, branch, onClose, onSaved }) {
     }
   }
 
-  return <dialog ref={dialog} aria-labelledby="branch-title" onCancel={e => { e.preventDefault(); if (!busy) onClose() }}>
+  return <Modal aria-labelledby="branch-title" busy={busy} onDismiss={onClose}>
     <h2 id="branch-title">{titles[mode]}</h2>
     <form onSubmit={submit}><fieldset disabled={busy}>
       {deleting ? <p>Филиал «{branch.name}» исчезнет из списка активных филиалов.</p> : <>
@@ -51,7 +46,7 @@ export default function BranchDialog({ mode, branch, onClose, onSaved }) {
       </>}
       {error && <p className="login-error" role="alert">{error}</p>}
       <div className="actions"><button type="button" className="secondary" onClick={onClose}>Отмена</button>
-        <button>{busy ? 'Отправка…' : deleting ? 'Удалить' : 'Сохранить'}</button></div>
+        <button className={deleting ? 'destructive' : undefined}>{busy ? 'Отправка…' : deleting ? 'Удалить' : 'Сохранить'}</button></div>
     </fieldset></form>
-  </dialog>
+  </Modal>
 }

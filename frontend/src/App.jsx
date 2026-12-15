@@ -11,6 +11,8 @@ import ManagementLayout from './ManagementLayout'
 import Dashboard from './Dashboard'
 import Requests from './Requests'
 import RequestDetails from './RequestDetails'
+import { InstallApp } from './Pwa'
+import { Boxlane } from './Ui'
 
 export default function App() {
   const path = window.location.pathname.replace(/\/$/, '')
@@ -59,32 +61,34 @@ function Login() {
 
   return (
     <main className="login-page">
-      <section className="login-card" aria-labelledby="login-title">
-            <h1 id="login-title">Вход в систему</h1>
-            <p className="login-description">Введите данные своей рабочей учётной записи.</p>
-            <form onSubmit={handleSubmit} aria-busy={loading}>
-              <div className="form-field">
-                <label htmlFor="email">Email</label>
-                <input id="email" name="email" type="email" autoComplete="username"
-                  placeholder="name@company.ru" required value={email}
-                  onChange={event => setEmail(event.target.value)} disabled={loading}
-                  aria-describedby={error ? 'login-error' : undefined} />
-              </div>
-              <div className="form-field">
-                <label htmlFor="password">Пароль</label>
-                <input id="password" name="password" type="password" autoComplete="current-password"
-                  placeholder="Введите пароль" required value={password}
-                  onChange={event => setPassword(event.target.value)} disabled={loading}
-                  aria-describedby={error ? 'login-error' : undefined} />
-              </div>
-              {(apiConfigurationError || error) && (
-                <p id="login-error" className="login-error" role="alert">{apiConfigurationError || error}</p>
-              )}
-              <button type="submit" disabled={loading || Boolean(apiConfigurationError)}>
-                {loading && <span className="spinner" aria-hidden="true" />}
-                {loading ? 'Входим…' : 'Войти'}
-              </button>
-            </form>
+      <section className="panel login-card" aria-labelledby="login-title">
+        <Boxlane />
+        <h1 id="login-title">Вход в систему</h1>
+        <p className="login-description">Введите данные своей рабочей учётной записи.</p>
+        <form onSubmit={handleSubmit} aria-busy={loading}>
+          <div>
+            <label htmlFor="email">Email</label>
+            <input id="email" name="email" type="email" autoComplete="username"
+              placeholder="name@company.ru" required value={email}
+              onChange={event => setEmail(event.target.value)} disabled={loading}
+              aria-describedby={error ? 'login-error' : undefined} />
+          </div>
+          <div>
+            <label htmlFor="password">Пароль</label>
+            <input id="password" name="password" type="password" autoComplete="current-password"
+              placeholder="Введите пароль" required value={password}
+              onChange={event => setPassword(event.target.value)} disabled={loading}
+              aria-describedby={error ? 'login-error' : undefined} />
+          </div>
+          {(apiConfigurationError || error) && (
+            <p id="login-error" className="login-error" role="alert">{apiConfigurationError || error}</p>
+          )}
+          <button className="login-submit" type="submit" disabled={loading || Boolean(apiConfigurationError)}>
+            {loading && <span className="spinner" aria-hidden="true" />}
+            {loading ? 'Входим…' : 'Войти'}
+          </button>
+        </form>
+        <InstallApp />
       </section>
     </main>
   )

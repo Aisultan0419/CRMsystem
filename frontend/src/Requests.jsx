@@ -3,7 +3,7 @@ import useResponsivePageSize from './useResponsivePageSize'
 import { listRequests, listRequestBranches, requestStatuses, requestDate, requestError } from './api/requests'
 import RequestStatus from './RequestStatus'
 import { useManagement } from './ManagementLayout'
-import './employees.css'
+import { Icon, Pagination, RefreshButton } from './Ui'
 import './requests.css'
 
 function initialQuery() {
@@ -73,17 +73,14 @@ export default function Requests() {
   }
   const returnQuery = new URLSearchParams(query).toString()
 
-  return <main className="employees requests">
-    <header><h1>Заявки</h1><button type="button" className="secondary request-refresh" disabled={!data && !error}
-      onClick={() => setRevision(value => value + 1)}>
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-        <path d="M20 7a9 9 0 1 0 1 9M20 3v5h-5" />
-      </svg>
-      Обновить
-    </button></header>
-    <section className="directory" aria-label="Список заявок">
+  return <main className="workspace requests">
+    <header className="page-header"><h1>Заявки</h1>
+      <RefreshButton disabled={!data && !error} onClick={() => setRevision(value => value + 1)} />
+    </header>
+    <section className="directory records" aria-label="Список заявок">
       <div className="filters request-filters">
-        <label>Поиск<input type="search" placeholder="Клиент, телефон, марка или модель" maxLength={200}
+        <label className="search-field">Поиск<Icon name="search" /><input type="search" placeholder="Клиент, телефон, авто"
+          aria-description="Клиент, телефон, марка или модель" maxLength={200}
           value={query.search} onChange={event => filter('search', event.target.value)} /></label>
         <label>Статус<select value={query.status} onChange={event => filter('status', event.target.value)}>
           <option value="">Все статусы</option>
@@ -103,28 +100,24 @@ export default function Requests() {
           : !data ? <p role="status">Загрузка заявок…</p>
             : !data.items.length ? <p role="status">{query.search || query.status !== '' || query.branchId
               ? 'По выбранным условиям заявки не найдены.' : 'Заявок пока нет.'}</p>
-              : <div className="request-list">{data.items.map(request =>
+              : <div className="request-list">
+                <div className="request-columns" aria-hidden="true">
+                  <span>Заявка</span><span>Клиент</span><span>Автомобиль</span><span>Статус</span><span>Создана</span>
+                </div>
+                {data.items.map(request =>
                 <a className="request-row" key={request.id} href={`/requests/${request.id}?${returnQuery}`}>
-                  <div><small>Заявка № {request.number}</small><strong>{request.customerName}</strong><small>{request.customerPhone}</small></div>
-                  <div>
-                    <dl className="request-vehicle-fields">
-                      <div><dt>Марка</dt><dd>{request.vehicleMake}</dd></div>
-                      <div><dt>Модель</dt><dd>{request.vehicleModel}</dd></div>
-                    </dl>
+                  <span className="request-number"><span className="sr-only">Заявка </span>№&nbsp;{request.number}</span>
+                  <div className="request-customer"><strong>{request.customerName}</strong><small>{request.customerPhone}</small></div>
+                  <div className="request-car">
+                    <strong>{request.vehicleMake} {request.vehicleModel}</strong>
                     <small>{request.branch.name}</small>
                   </div>
                   <RequestStatus status={request.status} />
-                  <time dateTime={request.createdAt}>{requestDate(request.createdAt)}</time>
+                  <time dateTime={request.createdAt}><span className="sr-only">Создана </span>{requestDate(request.createdAt)}</time>
+                  <Icon name="next" />
                 </a>)}</div>}
       </div>
-      <footer>
-        <span>Всего заявок — {data?.totalCount ?? '…'}</span>
-        <nav aria-label="Страницы заявок">
-          <button className="secondary" disabled={!data || data.page <= 1} onClick={() => setQuery({ ...query, page: data.page - 1 })}>Назад</button>
-          <span>{data ? `${data.page} из ${Math.max(1, data.totalPages)}` : '…'}</span>
-          <button className="secondary" disabled={!data || data.page >= data.totalPages} onClick={() => setQuery({ ...query, page: data.page + 1 })}>Далее</button>
-        </nav>
-      </footer>
+      <Pagination data={data} label="Всего заявок" onPage={page => setQuery({ ...query, page })} />
     </section>
   </main>
 }

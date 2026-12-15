@@ -3,7 +3,7 @@ import { getRequest, getWorkflow, changeRequest, requestDate, requestError } fro
 import RequestWorkflow from './RequestWorkflow'
 import RequestStatus from './RequestStatus'
 import RequestPhotoGallery from './RequestPhotoGallery'
-import './employees.css'
+import { Icon } from './Ui'
 import './requests.css'
 
 export default function RequestDetails({ requestId }) {
@@ -39,32 +39,33 @@ export default function RequestDetails({ requestId }) {
     return () => clearTimeout(timer)
   }, [data])
 
-  return <main className="employees requests request-details">
-    <a className="request-back" href={'/requests' + window.location.search}>← К списку заявок</a>
-    {(!data || error) && <header><h1>Заявка{data && ` № ${data.number}`}</h1>{data && <RequestStatus status={data.status} />}</header>}
+  return <main className="workspace request-details">
+    <a className="back-link" href={'/requests' + window.location.search}><Icon name="back" />К списку заявок</a>
+    {(!data || error) && <header className="page-header"><h1>Заявка{data && ` № ${data.number}`}</h1>{data && <RequestStatus status={data.status} />}</header>}
     {error ? <section className="directory" role="alert"><p className="login-error">{requestError(error)}</p>
       {error.status !== 404 && error.status !== 403 && <button className="secondary" onClick={() => setRevision(value => value + 1)}>Повторить</button>}
     </section> : !data ? <p role="status">Загрузка заявки…</p> : <RequestWorkflow request={data} onRefresh={async () => {
       const workflow = await getWorkflow(requestId)
       setData(current => current && current.id === requestId ? { ...current, status: workflow.status, workflow } : current)
     }}>{({ historyButton, assignmentBlock, operations, workSummary }) => <>
-      <header><div className="request-heading"><h1>Заявка № {data.number}</h1><RequestStatus status={data.status} /></div>{historyButton}</header>
-      <p className="request-meta">Создана <time dateTime={data.createdAt}>{requestDate(data.createdAt)}</time></p>
+      <header className="page-header">
+        <div><div className="request-heading"><h1>Заявка № {data.number}</h1><RequestStatus status={data.status} /></div>
+          <p className="request-meta">Создана <time dateTime={data.createdAt}>{requestDate(data.createdAt)}</time></p>
+        </div>
+        {historyButton}
+      </header>
       <section className="directory request-sheet">
         <div className="request-summary">
           <div><h2>Автомобиль</h2>
-            <dl className="request-vehicle-fields">
-              <div><dt>Марка</dt><dd>{data.vehicleMake}</dd></div>
-              <div><dt>Модель</dt><dd>{data.vehicleModel}</dd></div>
-            </dl>
+            <strong>{data.vehicleMake} {data.vehicleModel}</strong>
           </div>
-          <div><span className="request-eyebrow">Клиент</span><strong>{data.customerName}</strong><a className="request-phone" href={'tel:' + data.customerPhone.replace(/[^\d+]/g, '')}>{data.customerPhone}</a></div>
-          <div className="request-branch"><span className="request-eyebrow">Филиал</span><strong>{data.branch.name}</strong><p>{data.branchAddress}</p>{data.branchPhone ? <a href={'tel:' + data.branchPhone.replace(/[^\d+]/g, '')}>{data.branchPhone}</a> : <p>Телефон не указан</p>}</div>
+          <div><h2>Клиент</h2><strong>{data.customerName}</strong><a href={'tel:' + data.customerPhone.replace(/[^\d+]/g, '')}>{data.customerPhone}</a></div>
+          <div><h2>Филиал</h2><strong>{data.branch.name}</strong><p>{data.branchAddress}</p>{data.branchPhone ? <a href={'tel:' + data.branchPhone.replace(/[^\d+]/g, '')}>{data.branchPhone}</a> : <p>Телефон не указан</p>}</div>
           {assignmentBlock}
         </div>
         {workSummary}
         <div className="request-content">
-          <section className="request-description"><h2>Описание проблемы</h2><div className="request-description-scroll" tabIndex={0} role="region" aria-label="Описание проблемы"><p>{data.description}</p></div></section>
+          <section className="request-description"><h2>Описание проблемы</h2><p>{data.description}</p></section>
           <section className="request-photos"><h2>Фотографии <span className="request-count">{data.photos.length}</span></h2>
             <RequestPhotoGallery photos={data.photos} onRefresh={() => setRevision(value => value + 1)} />
           </section>

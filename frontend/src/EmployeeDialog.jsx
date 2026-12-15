@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { roles, saveEmployee, deactivateEmployee, activateEmployee, errorMessage } from './api/employees'
-
+import { Modal } from './Ui'
 import { useManagement } from './ManagementLayout'
 
 export default function EmployeeDialog({ mode, employee, onClose, onSaved }) {
   const { owner } = useManagement()
-  const dialog = useRef(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const removing = mode === 'deactivate'
@@ -14,12 +13,6 @@ export default function EmployeeDialog({ mode, employee, onClose, onSaved }) {
   const statusAction = activating ? 'Активировать' : 'Деактивировать'
   const creating = mode === 'create'
   const title = changingStatus ? statusAction + ' сотрудника?' : creating ? 'Новый сотрудник' : 'Редактирование сотрудника'
-
-  useEffect(() => {
-    const element = dialog.current
-    element.showModal()
-    return () => element.close()
-  }, [])
 
   async function submit(event) {
     event.preventDefault()
@@ -52,7 +45,7 @@ export default function EmployeeDialog({ mode, employee, onClose, onSaved }) {
     }
   }
 
-  return <dialog ref={dialog} aria-labelledby="dialog-title" onCancel={event => { event.preventDefault(); if (!busy) onClose() }}>
+  return <Modal aria-labelledby="dialog-title" busy={busy} onDismiss={onClose}>
     <h2 id="dialog-title">{title}</h2>
     <form onSubmit={submit}><fieldset disabled={busy}>
       {changingStatus ? <p>Сотрудник <strong>{employee.fullName}</strong> {activating ? 'снова сможет входить в систему.' : 'потеряет доступ к системе.'}</p> : <>
@@ -65,7 +58,7 @@ export default function EmployeeDialog({ mode, employee, onClose, onSaved }) {
       </>}
       {error && <p role="alert" className="login-error">{error}</p>}
       <div className="actions"><button type="button" className="secondary" onClick={onClose}>Отмена</button>
-        <button>{busy ? 'Отправка…' : changingStatus ? statusAction : 'Сохранить'}</button></div>
+        <button className={removing ? 'destructive' : undefined}>{busy ? 'Отправка…' : changingStatus ? statusAction : 'Сохранить'}</button></div>
     </fieldset></form>
-  </dialog>
+  </Modal>
 }

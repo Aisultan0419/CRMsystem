@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useManagement } from './ManagementLayout'
 import { branchError, getBranch } from './api/branches'
 import './dashboard.css'
+import { Icon } from './Ui'
 
 function BranchBoard({ branchId, refreshBranches }) {
   const [branch, setBranch] = useState(null)
@@ -25,32 +26,35 @@ function BranchBoard({ branchId, refreshBranches }) {
     refresh()
     return () => { current = false; clearTimeout(timer) }
   }, [branchId, revision, refreshBranches])
-  if (error) return <section className="directory"><p role="alert">{branchError(error)}</p><button onClick={() => setRevision(n => n + 1)}>Повторить</button></section>
+  if (error) return <section className="directory"><p className="login-error" role="alert">{branchError(error)}</p><button className="secondary" onClick={() => setRevision(n => n + 1)}>Повторить</button></section>
   if (!branch) return <p role="status">Загрузка боксов…</p>
   const bays = branch.serviceBays
   const busy = bays.filter(b => b.isBusy).length
   const waiting = bays.filter(b => b.request?.awaitingDeparture).length
   return <>
-    <dl className="board-totals">{[['Всего боксов', bays.length, 'total'], ['Свободно', bays.length - busy, 'free'], ['Занято', busy, 'busy'], ['Ожидают выезда', waiting, 'waiting']].map(([label, value, state]) =>
-      <div key={state} className={'board-total board-total--' + state}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    <dl className="board-totals">{[['Всего боксов', bays.length], ['Свободно', bays.length - busy], ['Занято', busy], ['Ожидают выезда', waiting]].map(([label, value]) =>
+      <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     {bays.length === 0 ? <p>В филиале пока нет боксов.</p> :
       <section className="board-grid" aria-label={'Состояние боксов · ' + branch.name}>{bays.map(bay =>
-        <article className={'board-bay board-bay--' + (bay.request?.awaitingDeparture ? 'waiting' : bay.isBusy ? 'busy' : 'free')} key={bay.id}>
-          <h3>Бокс №{bay.number}</h3>
-          <span className="board-bay-status">
-            {bay.request?.awaitingDeparture ? 'Ожидает выезда' : bay.isBusy ? 'Занят' : 'Свободен'}</span>
+        <article className="panel board-bay" key={bay.id}>
+          <header className="bay-heading">
+            <h2>Бокс № {bay.number}</h2>
+            <span className={'badge ' + (bay.request?.awaitingDeparture ? 'waiting' : bay.isBusy ? 'busy' : 'active')}>
+              {bay.request?.awaitingDeparture ? 'Ожидает выезда' : bay.isBusy ? 'Занят' : 'Свободен'}
+            </span>
+          </header>
           {bay.request && <><dl className="board-vehicle">
             <div><dt>Марка</dt><dd>{bay.request.vehicleMake}</dd></div>
             <div><dt>Модель</dt><dd>{bay.request.vehicleModel}</dd></div>
           </dl>
-            <a className="board-request" href={'/requests/' + bay.request.id}>Заявка №{bay.request.number}<span aria-hidden="true">↗</span></a></>}
+            <a className="board-request" href={'/requests/' + bay.request.id}>Заявка № {bay.request.number}<Icon name="next" /></a></>}
         </article>)}</section>}
   </>
 }
 
 export default function Dashboard() {
   const { branchId, setBranchId, branches, error, refreshBranches } = useManagement()
-  return <main className="employees dashboard"><header className="dashboard-header"><h1>Рабочая панель</h1>
+  return <main className="workspace dashboard"><header className="page-header"><h1>Рабочая панель</h1>
     <label className="dashboard-branch-picker"><span>Рабочий филиал</span>
       <select value={branchId} disabled={!branches?.length || !!error} onChange={e => setBranchId(e.target.value)}>
         {!branchId && <option value="">{!branches ? 'Загрузка…' : branches.length ? 'Выберите филиал' : 'Нет активных филиалов'}</option>}
@@ -58,8 +62,8 @@ export default function Dashboard() {
       </select>
     </label>
     </header>
-    {error && <section className="directory"><p role="alert">{branchError(error)}</p><button className="secondary" onClick={refreshBranches}>Повторить</button></section>}
+    {error && <section className="directory"><p className="login-error" role="alert">{branchError(error)}</p><button className="secondary" onClick={refreshBranches}>Повторить</button></section>}
     {!error && (branchId ? <BranchBoard key={branchId} branchId={branchId} refreshBranches={refreshBranches} /> :
-      <p>{!branches ? 'Загрузка филиалов…' : branches.length ? 'Выберите рабочий филиал выше.' : 'Нет активных филиалов.'}</p>)}
+      <p className="directory" role="status">{!branches ? 'Загрузка филиалов…' : branches.length ? 'Выберите рабочий филиал выше.' : 'Нет активных филиалов.'}</p>)}
   </main>
 }

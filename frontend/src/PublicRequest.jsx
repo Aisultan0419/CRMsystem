@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { apiRequest } from './api/client'
 import { ClientSite, BranchContact } from './ClientSite'
+import { Icon } from './Ui'
 
 const contactFields = [
   { name: 'customerName', label: 'Ваше имя', maxLength: 200, autoComplete: 'name' },
@@ -19,6 +20,8 @@ export default function PublicRequest({ companyId }) {
   const [errors, setErrors] = useState({})
   const [busy, setBusy] = useState(false)
   const sending = useRef(false)
+  const form = useRef(null)
+  const submitted = useRef(false)
   const [branchId, setBranchId] = useState('')
 
   useEffect(() => {
@@ -28,6 +31,13 @@ export default function PublicRequest({ companyId }) {
     })
     return () => controller.abort()
   }, [url])
+
+  useEffect(() => {
+    if (!busy && submitted.current) {
+      submitted.current = false
+      form.current?.querySelector('[aria-invalid="true"]')?.focus()
+    }
+  }, [errors, busy])
 
   function selectPhotos(event) {
     const next = [...photos, ...event.target.files]
@@ -42,6 +52,7 @@ export default function PublicRequest({ companyId }) {
   async function submit(event) {
     event.preventDefault()
     if (sending.current) return
+    submitted.current = true
     const data = new FormData(event.currentTarget)
     const invalid = {}
     for (const name of requiredFields) if (!data.get(name)?.trim()) invalid[name] = 'Заполните поле.'
@@ -77,20 +88,18 @@ export default function PublicRequest({ companyId }) {
   const renderField = ({ name, label, type = 'text', ...attributes }) => (
     <label key={name}>{label}
       <input name={name} type={type} {...attributes} {...validation(name)} required />
-      {name === 'customerPhone' && <small>Укажите настоящий номер телефона — он нужен, чтобы отправлять уведомления по заявке.</small>}
       {error(name)}
     </label>
   )
   const branch = service?.branches.find(b => b.id === branchId)
   return (
     <ClientSite company={service?.name} title="Запись в автосервис"
-      description="Выберите филиал и расскажите, чем помочь вашему автомобилю.">
+      description="Выберите филиал и опишите проблему с автомобилем.">
       <div className="client-layout">
-        <div className="client-panel">
-          {error('form')}
-          {!service ? !errors.form && <p role="status">Загружаем филиалы…</p>
+        <div className="panel">
+          {!service ? error('form') || <p role="status">Загружаем филиалы…</p>
             : !service.branches.length ? <p>Сейчас нет филиалов, принимающих заявки.</p>
-            : <form className="client-form" onSubmit={submit} noValidate>
+            : <form className="client-form" ref={form} onSubmit={submit} noValidate>
               <fieldset className="client-form-body" disabled={busy}>
                 <div className="client-branch-field">
                   <label>Филиал
@@ -103,32 +112,36 @@ export default function PublicRequest({ companyId }) {
                   </label>
                   {branch && <div className="client-inline-branch"><BranchContact branch={branch} /></div>}
                 </div>
-                <div className="client-form-grid">
-                  <fieldset>
-                    <legend>Ваши контакты</legend>
-                    <div className="client-field-pair">{contactFields.map(renderField)}</div>
-                  </fieldset>
-                  <fieldset>
-                    <legend>Автомобиль</legend>
-                    <div className="client-field-pair">{vehicleFields.map(renderField)}</div>
-                  </fieldset>
-                </div>
+                <fieldset>
+                  <legend>Ваши контакты</legend>
+                  <div className="client-field-pair">{contactFields.map(renderField)}</div>
+                </fieldset>
+                <fieldset>
+                  <legend>Автомобиль</legend>
+                  <div className="client-field-pair">{vehicleFields.map(renderField)}</div>
+                </fieldset>
                 <label>Описание проблемы
                   <textarea name="description" maxLength={5000} rows={2} required {...validation('description')}
                     placeholder="Например, слышен стук при торможении" />
                   {error('description')}
                 </label>
                 <div className="client-upload">
-                  <label htmlFor="client-photos">Фотографии <span>· необязательно</span></label>
-                  <input id="client-photos" type="file" multiple {...validation('photos')}
-                    aria-describedby={errors.photos ? 'client-photo-hint photos-error' : 'client-photo-hint'}
-                    accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif,image/gif,image/tiff,image/bmp,.heic,.heif"
-                    onChange={selectPhotos} />
+                  <div className="client-upload-title">Фотографии <span>· необязательно</span></div>
+                  <div className="actions">
+                    <label className="file-picker">
+                      <Icon name="add" />Добавить фото
+                      <input id="client-photos" type="file" multiple {...validation('photos')}
+                        aria-describedby={errors.photos ? 'client-photo-hint photos-error' : 'client-photo-hint'}
+                        accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif,image/gif,image/tiff,image/bmp,.heic,.heif"
+                        onChange={selectPhotos} />
+                    </label>
+                    <small role="status">{photos.length > 0 && `Выбрано фото — ${photos.length}`}</small>
+                  </div>
                   <small id="client-photo-hint">До {service.maxPhotos} фото, до {service.maxPhotoBytes / 1048576} МБ каждое. JPEG, PNG, WebP, HEIC, AVIF, GIF, TIFF или BMP.</small>
                   {error('photos')}
                   {photos.length > 0 && <ul className="client-files">{photos.map((file, i) =>
                     <li key={i}><span>{file.name}</span>
-                      <button className="client-button client-button-secondary" type="button"
+                      <button className="quiet danger" type="button"
                         aria-label={'Убрать файл ' + file.name}
                         onClick={() => { setPhotos(photos.filter((_, j) => i !== j)); setErrors({ ...errors, photos: '' }) }}>
                         Убрать
@@ -137,7 +150,8 @@ export default function PublicRequest({ companyId }) {
                   )}</ul>}
                 </div>
                 <div className="client-form-footer">
-                  <button className="client-button" type="submit" disabled={busy}>
+                  {error('form')}
+                  <button type="submit" disabled={busy}>
                     {busy ? 'Отправляем…' : 'Отправить заявку'}
                   </button>
                   <p>После отправки откроется страница отслеживания.</p>
@@ -146,11 +160,11 @@ export default function PublicRequest({ companyId }) {
             </form>}
         </div>
         <aside className="client-sidebar">
-          <section className="client-panel client-branch-panel">
+          <section className="client-branch-panel">
             <h2>Ваш филиал</h2>
-            {branch ? <BranchContact branch={branch} /> : <p>После выбора здесь появятся адрес и контактный телефон филиала, если он указан.</p>}
+            {branch ? <BranchContact branch={branch} /> : <p>Выберите филиал, чтобы увидеть его контакты.</p>}
           </section>
-          <section className="client-panel client-steps">
+          <section className="client-steps">
             <h2>Что будет дальше</h2>
             <ol>
               <li><strong>Заявка поступит в филиал</strong><p>Специалист изучит описание и фотографии.</p></li>

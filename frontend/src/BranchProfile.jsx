@@ -3,6 +3,7 @@ import { branchError, getBranch } from './api/branches'
 import { useManagement } from './ManagementLayout'
 import ServiceBays from './ServiceBays'
 import BranchDialog from './BranchDialog'
+import { Icon } from './Ui'
 
 export default function BranchProfile({ branchId }) {
   const { owner, refreshBranches } = useManagement()
@@ -21,19 +22,21 @@ export default function BranchProfile({ branchId }) {
     return () => { current = false }
   }, [branchId, revision])
 
-  return <main className="employees branch-profile">
-    <a href="/branches">← Все филиалы</a>
-    <header><h1>{branch?.name || 'Профиль филиала'}</h1></header>
+  return <main className="workspace branch-profile">
+    <a className="back-link" href="/branches"><Icon name="back" />Все филиалы</a>
+    <header className="page-header"><h1>{branch?.name || 'Профиль филиала'}</h1>
+      {owner && branch && !error && <button className="secondary" aria-haspopup="dialog"
+        onClick={() => { setNotice(''); setEditing(true) }}>Изменить филиал</button>}
+    </header>
     {notice && <p role="status" className="notice">{notice}</p>}
     {error ? <section className="directory"><p className="login-error" role="alert">{branchError(error)}</p>
       {error.status !== 403 && error.status !== 404 && <button className="secondary" onClick={() => setRevision(n => n + 1)}>Повторить</button>}
     </section> : branch ? <><section className="directory">
       <dl className="branch-details">
-        <dt>Адрес</dt><dd>{branch.address}</dd>
-        <dt>Телефон</dt><dd>{branch.phone || 'Не указан'}</dd>
-        <dt>Статус</dt><dd>{branch.isActive ? 'Активен' : 'Неактивен'}</dd>
+        <div><dt>Адрес</dt><dd>{branch.address}</dd></div>
+        <div><dt>Телефон</dt><dd>{branch.phone || 'Не указан'}</dd></div>
+        <div><dt>Статус</dt><dd className={branch.isActive ? 'badge active' : 'badge'}>{branch.isActive ? 'Активен' : 'Неактивен'}</dd></div>
       </dl>
-      {owner && <button onClick={() => { setNotice(''); setEditing(true) }}>Изменить филиал</button>}
     </section><ServiceBays branchId={branchId} bays={branch.serviceBays} onSaved={message => {
       setNotice(message)
       setRevision(n => n + 1)

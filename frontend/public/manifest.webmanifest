@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Boxlane",
+  "short_name": "Boxlane",
+  "lang": "ru",
+  "start_url": "/requests",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f6f7",
+  "theme_color": "#f5f6f7",
+  "icons": [
+    { "src": "/boxlane-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/boxlane-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

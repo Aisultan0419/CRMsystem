@@ -2,15 +2,20 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { apiRequest } from './api/client'
 import { branchError, listBranches } from './api/branches'
 import './management.css'
+import { InstallApp } from './Pwa'
+import { Boxlane, Icon } from './Ui'
 
 const ManagementContext = createContext(null)
 export const useManagement = () => useContext(ManagementContext)
 
 function Navigation({ path, managesEmployees }) {
   const links = [['/requests', 'Заявки'], ['/branches', 'Филиалы'], ['/dashboard', 'Рабочая панель']]
-  if (managesEmployees) links.push(['/employees', 'Управление сотрудниками'])
-  return <nav aria-label="Разделы управления">{links.map(([url, name]) =>
-    <a key={url} href={url} aria-current={path === url ? 'page' : undefined}>{name}</a>)}</nav>
+  if (managesEmployees) links.push(['/employees', 'Сотрудники'])
+  return <nav className="section-links" aria-label="Разделы управления">{links.map(([url, name]) =>
+    <a key={url} href={url} aria-current={path === url ? 'page' : undefined}
+      title={url === '/employees' ? 'Управление сотрудниками' : undefined}>
+      <Icon name={url.slice(1)} />{name}
+    </a>)}<InstallApp /></nav>
 }
 
 export default function ManagementLayout({ path, children }) {
@@ -55,14 +60,27 @@ export default function ManagementLayout({ path, children }) {
   useEffect(() => {
     if (user && path === '/employees' && !managesEmployees) window.location.replace('/requests')
   }, [path, user, managesEmployees])
-  if (sessionError) return <main className="employees"><p role="alert">{branchError(sessionError)}</p><button onClick={() => location.reload()}>Повторить</button></main>
-  if (!user || (path === '/employees' && !managesEmployees)) return <p role="status">Загрузка…</p>
+  if (sessionError) return <main className="panel session-state"><p role="alert" className="login-error">{branchError(sessionError)}</p><button className="secondary" onClick={() => location.reload()}>Повторить</button></main>
+  if (!user || (path === '/employees' && !managesEmployees)) return <p className="session-state" role="status">Загрузка…</p>
   const nav = <Navigation path={path} managesEmployees={managesEmployees} />
   return <ManagementContext.Provider value={{ owner, branches, branchId, setBranchId, error, refreshBranches }}>
-    <div className="management"><aside className="sidebar">{nav}</aside>
+    <div className="management">
+      <a className="skip-link" href="#workspace">К содержимому</a>
+      <aside className="sidebar"><Boxlane />{nav}</aside>
       <div className="management-content">
-        <button className="menu-trigger" aria-haspopup="dialog" onClick={() => drawer.current.showModal()}>☰ Меню</button>
-        {children}</div>
-      <dialog className="menu-drawer" ref={drawer} aria-label="Меню"><button onClick={() => drawer.current.close()}>Закрыть меню</button>{nav}</dialog>
+        <div className="mobile-bar">
+          <Boxlane />
+          <button className="secondary" aria-haspopup="dialog" onClick={() => drawer.current.showModal()}>
+            <Icon name="menu" />Меню
+          </button>
+        </div>
+        <div id="workspace" tabIndex={-1}>{children}</div>
+      </div>
+      <dialog className="menu-drawer" ref={drawer} aria-label="Меню">
+        <div className="drawer-heading"><Boxlane />
+          <button className="quiet" aria-label="Закрыть меню" onClick={() => drawer.current.close()}><Icon name="close" /></button>
+        </div>
+        {nav}
+      </dialog>
     </div></ManagementContext.Provider>
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import useResponsivePageSize from './useResponsivePageSize'
 import EmployeeDialog from './EmployeeDialog'
 import { listEmployees, roles, errorMessage } from './api/employees'
+import { Icon, Pagination } from './Ui'
 import './employees.css'
 
 import { useManagement } from './ManagementLayout'
@@ -42,14 +43,14 @@ export default function Employees() {
     setDialog({ mode, employee })
   }
 
-  return <main className="employees">
-    <header><h1>Сотрудники</h1><div className="actions">
-      <button className="secondary" onClick={() => window.location.assign('/')}>На страницу входа</button>
-      <button disabled={!data} onClick={() => open('create')}>Добавить сотрудника</button>
+  return <main className="workspace employees">
+    <header className="page-header"><h1>Сотрудники</h1><div className="actions">
+      <button className="quiet" onClick={() => window.location.assign('/')}>На страницу входа</button>
+      <button disabled={!data} aria-haspopup="dialog" onClick={() => open('create')}><Icon name="add" />Добавить сотрудника</button>
     </div></header>
-    <section className="directory" aria-label="Список сотрудников">
+    <section className="directory records" aria-label="Список сотрудников">
       <div className="filters">
-        <label>Поиск<input type="search" placeholder="Имя или email" value={query.search}
+        <label className="search-field">Поиск<Icon name="search" /><input type="search" placeholder="Имя или email" value={query.search}
           onChange={e => setQuery({ ...query, search: e.target.value, page: 1 })} /></label>
         <label>Роль<select value={query.role} onChange={e => setQuery({ ...query, role: e.target.value, page: 1 })}>
           <option value="">Все роли</option>{Object.entries(roles).filter(([role]) => owner || role !== 'Manager').map(([id, label]) => <option key={id} value={id}>{label}</option>)}
@@ -61,23 +62,21 @@ export default function Employees() {
         <button className="secondary" onClick={() => setRevision(n => n + 1)}>Повторить</button></div>
         : !data ? <p role="status">Загрузка сотрудников…</p>
         : !data.items.length ? <p role="status">{query.search || query.role ? 'По выбранным условиям сотрудники не найдены.' : 'Сотрудников пока нет.'}</p>
-        : <><table><thead><tr><th>Сотрудник</th><th>Роль</th><th>Статус</th><th>Действия</th></tr></thead>
+        : <table aria-label="Сотрудники"><thead><tr><th>Сотрудник</th><th>Роль</th><th>Статус</th><th>Действия</th></tr></thead>
           <tbody>{data.items.map(person => <tr key={person.id}>
-            <td><strong>{person.fullName}</strong><small>{person.email}</small></td>
+            <td><strong id={'employee-' + person.id}>{person.fullName}</strong><small>{person.email}</small></td>
             <td>{roles[person.role]}</td><td><span className={'badge ' + (person.isActive ? 'active' : '')}>{person.isActive ? 'Активен' : 'Неактивен'}</span></td>
-            <td><div className="actions"><button className="secondary" onClick={() => open('edit', person)}>Изменить</button>
-              {person.isActive
-                ? <button className="secondary" onClick={() => open('deactivate', person)}>Деактивировать</button>
-                : <button className="secondary" onClick={() => open('activate', person)}>Активировать</button>}</div></td>
-          </tr>)}</tbody></table></>}
+            <td><div className="actions">
+              <button className="secondary" aria-describedby={'employee-' + person.id} aria-haspopup="dialog"
+                onClick={() => open('edit', person)}>Изменить</button>
+              <button className={person.isActive ? 'quiet danger' : 'secondary'} aria-describedby={'employee-' + person.id}
+                aria-haspopup="dialog" onClick={() => open(person.isActive ? 'deactivate' : 'activate', person)}>
+                {person.isActive ? 'Деактивировать' : 'Активировать'}
+              </button>
+            </div></td>
+          </tr>)}</tbody></table>}
       </div>
-      <footer><span>Всего сотрудников — {data?.totalCount ?? '…'}</span>
-        <nav aria-label="Страницы списка">
-          <button className="secondary" disabled={!data || data.page <= 1} onClick={() => setQuery({ ...query, page: data.page - 1 })}>Назад</button>
-          <span>{data ? data.page + ' из ' + Math.max(1, data.totalPages) : '…'}</span>
-          <button className="secondary" disabled={!data || data.page >= data.totalPages} onClick={() => setQuery({ ...query, page: data.page + 1 })}>Далее</button>
-        </nav>
-      </footer>
+      <Pagination data={data} label="Всего сотрудников" onPage={page => setQuery({ ...query, page })} />
     </section>
     {dialog && <EmployeeDialog {...dialog} onClose={() => setDialog(null)} onSaved={message => {
       setDialog(null)

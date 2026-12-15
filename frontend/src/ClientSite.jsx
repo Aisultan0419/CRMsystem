@@ -23,10 +23,10 @@ export function ClientSite({ company, title, description, children }) {
         </div>
       </header>
       <main className="client-wrap client-main">
-        <div className="client-heading">
+        <header className="client-heading">
           <h1>{title}</h1>
           {description && <p>{description}</p>}
-        </div>
+        </header>
         {children}
       </main>
     </div>
