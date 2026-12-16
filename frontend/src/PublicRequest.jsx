@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { apiRequest } from './api/client'
 import { ClientSite, BranchContact } from './ClientSite'
 import { Icon } from './Ui'
+import { saveRequest } from './savedRequests'
 
 const contactFields = [
   { name: 'customerName', label: 'Ваше имя', maxLength: 200, autoComplete: 'name' },
@@ -64,6 +65,7 @@ export default function PublicRequest({ companyId }) {
     setBusy(true)
     try {
       const result = await apiRequest(url + '/requests', { method: 'POST', body: data })
+      saveRequest({ companyId, requestId: result.id, token: result.token })
       window.location.assign('/services/' + companyId + '/requests/' + result.id + '#token=' + result.token)
     } catch (e) {
       if (e.fields) {

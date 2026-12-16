@@ -6,6 +6,7 @@ import RequestPhotoGallery from './RequestPhotoGallery'
 import RequestStatus, { RequestInterval } from './RequestStatus'
 import { Icon, RefreshButton } from './Ui'
 import './requests.css'
+import { saveRequest } from './savedRequests'
 
 const types = ['Удалённое решение', 'Диагностика', 'Ремонт']
 const guidance = [
@@ -25,6 +26,7 @@ function SecretLink() {
       <h2><Icon name="requests" />Ссылка на заявку</h2>
       <p>Сохраните ссылку, чтобы вернуться к заявке и ответить автосервису.</p>
       <div className="client-actions">
+        <a href="/my-requests">Мои заявки</a>
         <button className="secondary" onClick={copy}>
           <Icon name={notice === 'Ссылка скопирована' ? 'check' : 'copy'} size={16} />Скопировать ссылку
         </button>
@@ -66,6 +68,8 @@ export default function ClientTracking({ companyId, requestId }) {
   const valid = /^[\w-]{43}$/.test(token || '')
   const url = '/api/public/services/' + companyId + '/requests/' + requestId
   const [data, setData] = useState(null)
+  const [storageFailed, setStorageFailed] = useState(false)
+  const saved = useRef(null)
   const [revision, setRevision] = useState(0)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -79,6 +83,11 @@ export default function ClientTracking({ companyId, requestId }) {
     apiRequest(url, { headers: { Authorization: 'Bearer ' + token }, signal: controller.signal })
       .then(result => {
         if (controller.signal.aborted) return
+        if (saved.current !== token) {
+          const ok = saveRequest({ companyId, requestId, token })
+          setStorageFailed(!ok)
+          if (ok) saved.current = token
+        }
         setData(result)
         setError('')
         timer = setTimeout(refresh, Math.min(60000, Math.max(1000, Date.parse(result.photosExpireAt) - Date.now() - 60000)))
@@ -86,7 +95,7 @@ export default function ClientTracking({ companyId, requestId }) {
         if (!controller.signal.aborted) setError(e.status === 404 ? 'Заявка по этой ссылке недоступна.' : 'Не удалось загрузить заявку.')
       })
     return () => { controller.abort(); clearTimeout(timer) }
-  }, [url, token, valid, revision])
+  }, [url, token, valid, revision, companyId, requestId])
 
   async function respond(event) {
     event.preventDefault()
@@ -154,6 +163,7 @@ export default function ClientTracking({ companyId, requestId }) {
           </article>
           <aside className="client-sidebar">
             <SecretLink />
+            {storageFailed && <p role="status">Не удалось сохранить заявку на устройстве. Скопируйте ссылку.</p>}
             <section><h2><Icon name="location" />Филиал</h2><BranchContact branch={data.branch} /></section>
             {(data.bay != null || data.employees.length > 0) && <section className="client-assignment">
               <h2><Icon name="bay" />Бокс и специалисты</h2>

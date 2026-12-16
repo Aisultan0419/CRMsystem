@@ -23,7 +23,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiRequest(path, options = {}) {
+export async function apiRequest(path, { redirectOnUnauthorized = true, ...options } = {}) {
   if (apiConfigurationError) throw new Error(apiConfigurationError)
 
   const baseUrl = import.meta.env.DEV ? '/__crm_api' : configuredUrl.replace(/\/+$/, '')
@@ -37,7 +37,7 @@ export async function apiRequest(path, options = {}) {
   })
 
   if (!response.ok) {
-    if (response.status === 401 && !path.startsWith('/api/public/') && path !== '/api/auth/login') window.location.replace('/')
+    if (redirectOnUnauthorized && response.status === 401 && !path.startsWith('/api/public/') && path !== '/api/auth/login') window.location.replace('/')
     let detail = ''
     const type = response.headers.get('content-type') || ''
     if (type.includes('json')) {

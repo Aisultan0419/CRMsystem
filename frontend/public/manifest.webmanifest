@@ -3,7 +3,7 @@
   "name": "Boxlane",
   "short_name": "Boxlane",
   "lang": "ru",
-  "start_url": "/requests",
+  "start_url": "/start",
   "scope": "/",
   "display": "standalone",
   "background_color": "#ffffff",

@@ -11,11 +11,14 @@ import ManagementLayout from './ManagementLayout'
 import Dashboard from './Dashboard'
 import Requests from './Requests'
 import RequestDetails from './RequestDetails'
-import { InstallApp } from './Pwa'
+import { InstallApp, PwaStart } from './Pwa'
+import MyRequests from './MyRequests'
 import { Boxlane, Icon } from './Ui'
 
 export default function App() {
   const path = window.location.pathname.replace(/\/$/, '')
+  if (path === '/start') return <PwaStart />
+  if (path === '/my-requests') return <MyRequests />
   const tracking = path.match(/^\/services\/([\da-f-]+)\/requests\/([\da-f-]+)$/i)
   if (tracking) return <ClientTracking companyId={tracking[1]} requestId={tracking[2]} />
   const request = path.match(/^\/services\/([^/]+)\/request$/i)
@@ -38,8 +41,14 @@ function Login() {
   const [error, setError] = useState('')
   const submitting = useRef(false)
   useEffect(() => {
-    const motion = '/assets/motion/motion.js'
-    import(/* @vite-ignore */ motion).catch(() => document.documentElement.classList.add('m-enter-done'))
+    const existingScript = document.querySelector('script[data-motion-script]')
+    if (existingScript) return
+
+    const script = document.createElement('script')
+    script.src = '/assets/motion/motion.js'
+    script.dataset.motionScript = 'true'
+    script.onerror = () => document.documentElement.classList.add('m-enter-done')
+    document.body.appendChild(script)
   }, [])
 
   async function handleSubmit(event) {
@@ -113,10 +122,7 @@ function Login() {
                 <InstallApp />
               </div>
               <div className="hero__media login-bay">
-                <img src="/service-bay.jpg" alt="" width="1122" height="1402" fetchPriority="high"
-                  srcSet="/service-bay-720.jpg 720w, /service-bay.jpg 1122w"
-                  sizes="(max-width: 540px) calc(100vw - 48px), (max-width: 860px) 500px, max(42vw, 80vh)"
-                  data-source="illustration" data-subject="Автомобиль в боксе" />
+                <img src="/login-workshop.webp" alt="" width="1122" height="1402" fetchPriority="high" />
               </div>
             </div>
           </div>

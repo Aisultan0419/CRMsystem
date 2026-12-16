@@ -1,5 +1,27 @@
 import { useEffect, useState } from 'react'
 import { Icon } from './Ui'
+import { apiRequest } from './api/client'
+import { ClientSite } from './ClientSite'
+
+export function PwaStart() {
+  const [error, setError] = useState(false)
+  useEffect(() => {
+    const controller = new AbortController()
+    apiRequest('/api/auth/me', { redirectOnUnauthorized: false, cache: 'no-store', signal: controller.signal })
+      .then(() => { if (!controller.signal.aborted) location.replace('/requests') })
+      .catch(e => {
+        if (controller.signal.aborted) return
+        if (e.status === 401) location.replace('/my-requests')
+        else setError(true)
+      })
+    return () => controller.abort()
+  }, [])
+  return <ClientSite company="Boxlane" title="Вход в Boxlane">
+    {error ? <div className="panel"><p>Не удалось проверить вход. Проверьте соединение.</p>
+      <button onClick={() => location.reload()}>Повторить</button> <a href="/my-requests">Мои заявки</a></div>
+      : <p role="status">Проверяем вход…</p>}
+  </ClientSite>
+}
 
 let pendingInstall = null
 window.addEventListener('beforeinstallprompt', event => {
