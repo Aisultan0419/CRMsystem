@@ -78,7 +78,7 @@ export default function Employees() {
             return <tr key={person.id}>
               <td>
                 <div className="person-cell">
-                  <Avatar name={person.fullName} />
+                  <Avatar name={person.fullName} src={person.avatarUrl} />
                   <div><strong id={personId}>{person.fullName}</strong><small>{person.email}</small></div>
                 </div>
               </td>

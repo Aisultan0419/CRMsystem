@@ -12,6 +12,7 @@ export const useManagement = () => useContext(ManagementContext)
 const sections = [
   ['Рабочее место', [['requests', 'Заявки'], ['dashboard', 'Рабочая панель']]],
   ['Управление', [['branches', 'Филиалы'], ['employees', 'Сотрудники']]],
+  ['Аккаунт', [['profile', 'Мой профиль']]],
 ]
 
 function Navigation({ path, role, managesEmployees }) {
@@ -128,7 +129,7 @@ export default function ManagementLayout({ path, children }) {
   }, [path, user, managesEmployees])
   if (sessionError) return <main className="panel session-state"><p role="alert" className="login-error">{branchError(sessionError)}</p><button className="secondary" onClick={() => location.reload()}>Повторить</button></main>
   if (!user || (path === '/employees' && !managesEmployees)) return <p className="session-state" role="status">Загрузка…</p>
-  return <ManagementContext.Provider value={{ owner, branches, branchId, setBranchId, error, refreshBranches }}>
+  return <ManagementContext.Provider value={{ owner, companyId: user.companyId, branches, branchId, setBranchId, error, refreshBranches }}>
     <WorkspaceShell path={path} role={user.role} managesEmployees={managesEmployees}>{children}</WorkspaceShell>
   </ManagementContext.Provider>
 }

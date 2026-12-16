@@ -12,6 +12,8 @@ public class User
 
     public string PasswordHash { get; set; } = string.Empty;
 
+    public string? AvatarObjectKey { get; set; }
+
     public UserRole Role { get; set; }
 
     public bool IsActive { get; set; }

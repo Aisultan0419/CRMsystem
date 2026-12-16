@@ -112,7 +112,7 @@ public sealed class UserRepository(CRMsystemDbContext dbContext) : IUserReposito
 
         var items = await query.OrderBy(user => user.FullName).ThenBy(user => user.Id)
             .Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(user => new EmployeeAccount(user.Id, user.FullName, user.Email, user.Role, user.IsActive))
+            .Select(user => new EmployeeAccount(user.Id, user.FullName, user.Email, user.Role, user.IsActive, null) { AvatarObjectKey = user.AvatarObjectKey })
             .ToListAsync(cancellationToken);
 
         return (items, totalCount);

@@ -23,6 +23,9 @@ builder.Services.AddDbContext<CRMsystem.Data.CRMsystemDbContext>(options =>
 builder.Services.AddAuthenticationConfiguration(builder.Configuration);
 builder.Services.AddScoped<PasswordHasher<CRMsystem.Models.User>>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<ProfileRepository>();
+builder.Services.AddScoped<ProfileService>();
+builder.Services.AddScoped<Func<RequestPhotoStorage>>(services => () => services.GetRequiredService<RequestPhotoStorage>());
 builder.Services.AddScoped<IEmployeeService, EmployeeService>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<BranchRepository>();

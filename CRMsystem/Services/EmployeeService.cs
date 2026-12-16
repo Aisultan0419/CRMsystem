@@ -1,4 +1,5 @@
 using CRMsystem.Models;
+using CRMsystem.ExternalServices;
 using CRMsystem.Repositories;
 using Microsoft.AspNetCore.Identity;
 
@@ -32,7 +33,7 @@ public interface IEmployeeService
         Guid companyId, UserRole callerRole, Guid employeeId, CancellationToken cancellationToken);
 }
 
-public sealed class EmployeeService(IUserRepository users, PasswordHasher<User> passwordHasher) : IEmployeeService
+public sealed class EmployeeService(IUserRepository users, PasswordHasher<User> passwordHasher, Func<RequestPhotoStorage> storage) : IEmployeeService
 {
     public Task<bool> ActivateEmployeeAsync(
         Guid companyId, UserRole callerRole, Guid employeeId, CancellationToken cancellationToken) =>
@@ -84,7 +85,10 @@ public sealed class EmployeeService(IUserRepository users, PasswordHasher<User> 
         var (items, totalCount) = await users.FindEmployeesAsync(
             companyId, GetManagedRoles(callerRole), search, role, page, pageSize, cancellationToken);
         var totalPages = (int)(((long)totalCount + pageSize - 1) / pageSize);
-        return new EmployeesPage(items, page, pageSize, totalCount, totalPages);
+        var expires = DateTimeOffset.UtcNow.AddMinutes(30);
+        var pageItems = await Task.WhenAll(items.Select(async item => item.AvatarObjectKey is null ? item :
+            item with { AvatarUrl = await storage().GetReadUrlAsync(item.AvatarObjectKey, expires) }));
+        return new EmployeesPage(pageItems, page, pageSize, totalCount, totalPages);
     }
 
     private static UserRole[] GetManagedRoles(UserRole callerRole) => callerRole switch

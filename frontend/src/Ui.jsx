@@ -1,11 +1,11 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, Ban, Building2, CalendarClock, CalendarDays,
   CarFront, Check, CheckCheck, ChevronLeft, ChevronRight, CircleDashed, CircleDot, CircleX,
   ClipboardList, Copy, Download, Eye, EyeOff, History, Inbox,
   LayoutDashboard, ListFilter, LockKeyhole, Mail, MapPin, Menu, MessageCircle, MonitorCheck,
   PanelLeftClose, PanelLeftOpen, Pencil, Phone, Plus, RefreshCw, Search, Trash2, Upload,
-  UserRound, UserRoundCheck, UserRoundCog, UsersRound, Warehouse, Wrench, X,
+  LogOut, UserRound, UserRoundCheck, UserRoundCog, UsersRound, Warehouse, Wrench, X,
 } from 'lucide-react'
 
 export function Boxlane({ compact = false }) {
@@ -16,6 +16,8 @@ export function Boxlane({ compact = false }) {
 }
 
 const icons = {
+  logout: LogOut,
+  profile: UserRound,
   requests: Inbox, dashboard: LayoutDashboard, employees: UsersRound, branches: Building2,
   menu: Menu, close: X, refresh: RefreshCw, history: History, back: ArrowLeft, next: ChevronRight,
   previous: ChevronLeft, add: Plus, search: Search, collapse: PanelLeftClose, expand: PanelLeftOpen,
@@ -33,10 +35,13 @@ export function Icon({ name, size = 17 }) {
   return <Glyph className="icon" size={size} strokeWidth={1.75} aria-hidden="true" />
 }
 
-export function Avatar({ name }) {
+export function Avatar({ name, src }) {
+  const [failedUrl, setFailedUrl] = useState(null)
   const initials = name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase()
   const tone = ['slate', 'sand', 'sea', 'blue', 'clay'][name.charCodeAt(0) % 5]
-  return <span className={'avatar ' + tone} aria-hidden="true">{initials}</span>
+  return <span className={'avatar ' + tone} aria-hidden="true">
+    {src && src !== failedUrl ? <img src={src} alt="" onError={() => setFailedUrl(src)} /> : initials}
+  </span>
 }
 
 export function RefreshButton(props) {

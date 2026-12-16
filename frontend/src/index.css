@@ -105,6 +105,7 @@ a[href^="tel:"]:hover { text-decoration: underline; }
   color: #445365;
 }
 .avatar.sand { background: #f8eed9; color: #815714; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 .avatar.sea { background: #dbf0e9; color: #216750; }
 .avatar.blue { background: #e1edff; color: #2e5894; }
 .avatar.clay { background: #fae6df; color: #92492e; }

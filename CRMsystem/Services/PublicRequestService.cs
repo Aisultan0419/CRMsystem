@@ -4,7 +4,6 @@ using System.ComponentModel.DataAnnotations;
 using CRMsystem.ExternalServices;
 using CRMsystem.Models;
 using CRMsystem.Repositories;
-using ImageMagick;
 
 namespace CRMsystem.Services;
 
@@ -40,32 +39,7 @@ public sealed class PublicRequestService(PublicRequestRepository repository, Req
 
         var formats = new List<(string Extension, string ContentType)>();
         foreach (var photo in form.Photos)
-        {
-            if (photo.Length == 0 || photo.Length > limits.MaxPhotoBytes)
-                throw new RequestFieldException("photos", "Недопустимый размер файла.");
-            using var input = photo.OpenReadStream();
-            try
-            {
-                using var image = new MagickImage();
-                await image.PingAsync(input, ct);
-                formats.Add(image.Format switch
-                {
-                    MagickFormat.Jpeg => ("jpg", "image/jpeg"),
-                    MagickFormat.Png => ("png", "image/png"),
-                    MagickFormat.WebP => ("webp", "image/webp"),
-                    MagickFormat.Heic => ("heic", "image/heic"),
-                    MagickFormat.Avif => ("avif", "image/avif"),
-                    MagickFormat.Gif => ("gif", "image/gif"),
-                    MagickFormat.Tiff => ("tif", "image/tiff"),
-                    MagickFormat.Bmp => ("bmp", "image/bmp"),
-                    _ => throw new RequestFieldException("photos", "Неподдерживаемый формат изображения.")
-                });
-            }
-            catch (MagickException)
-            {
-                throw new RequestFieldException("photos", "Не удалось прочитать изображение.");
-            }
-        }
+            formats.Add(await ImageValidation.ReadAsync(photo, limits.MaxPhotoBytes, "photos", ct));
 
         var secret = RandomNumberGenerator.GetBytes(32);
         var request = new ServiceRequest

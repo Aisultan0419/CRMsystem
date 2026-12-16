@@ -47,7 +47,6 @@
 }
 @container (max-width: 410px) {
   .employees .filters { grid-template-columns: minmax(0, 1fr); }
-  .employees td .avatar { display: none; }
   .employees td .badge { font-size: .75rem; }
 }
 @container (max-width: 340px) {

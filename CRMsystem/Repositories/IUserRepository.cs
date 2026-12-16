@@ -29,4 +29,7 @@ public enum EmployeeUpdateStatus { Updated, NotFound, DuplicateEmail }
 public sealed record EmployeeAccount(
     Guid Id, string FullName, string Email,
     [property: JsonConverter(typeof(JsonStringEnumConverter<UserRole>))] UserRole Role,
-    bool IsActive);
+    bool IsActive, string? AvatarUrl = null)
+{
+    [JsonIgnore] public string? AvatarObjectKey { get; init; }
+}

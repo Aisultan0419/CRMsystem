@@ -5,6 +5,7 @@ import { login } from './api/auth'
 import { ApiError, apiConfigurationError } from './api/client'
 
 import Employees from './Employees'
+import Profile from './Profile'
 import Branches from './Branches'
 import BranchProfile from './BranchProfile'
 import ManagementLayout from './ManagementLayout'
@@ -26,6 +27,7 @@ export default function App() {
   const requestDetails = path.match(/^\/requests\/([\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})$/i)
   if (requestDetails) return <ManagementLayout path="/requests"><RequestDetails requestId={requestDetails[1]} /></ManagementLayout>
   if (path === '/dashboard') return <ManagementLayout path={path}><Dashboard /></ManagementLayout>
+  if (path === '/profile') return <ManagementLayout path={path}><Profile /></ManagementLayout>
   if (path === '/requests') return <ManagementLayout path={path}><Requests /></ManagementLayout>
   const profile = path.match(/^\/branches\/([\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})$/i)
   if (profile) return <ManagementLayout path="/branches"><BranchProfile branchId={profile[1]} /></ManagementLayout>
