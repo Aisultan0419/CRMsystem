@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using CRMsystem.Data;
 using System.IdentityModel.Tokens.Jwt;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -25,6 +27,19 @@ public static class AuthenticationConfiguration
             options.MapInboundClaims = false;
             options.Events = new JwtBearerEvents
             {
+                OnTokenValidated = async context =>
+                {
+                    var principal = context.Principal!;
+                    if (!Guid.TryParse(principal.FindFirst("sub")?.Value, out var id)
+                        || !Guid.TryParse(principal.FindFirst("CompanyId")?.Value, out var companyId))
+                    { context.Fail("Invalid session"); return; }
+                    var version = principal.FindFirst("SessionVersion")?.Value ?? "0";
+                    var db = context.HttpContext.RequestServices.GetRequiredService<CRMsystemDbContext>();
+                    var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id && u.CompanyId == companyId,
+                        context.HttpContext.RequestAborted);
+                    if (user is null || !user.IsActive || user.SessionVersion.ToString() != version)
+                        context.Fail("Session revoked");
+                },
                 OnMessageReceived = context =>
                 {
                     if (context.Request.Path.StartsWithSegments("/api/public"))

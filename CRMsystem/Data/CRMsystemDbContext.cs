@@ -8,6 +8,8 @@ public sealed class CRMsystemDbContext(DbContextOptions<CRMsystemDbContext> opti
 {
     public DbSet<Company> Companies => Set<Company>();
 
+    public DbSet<RecoveryRateBucket> RecoveryRateBuckets => Set<RecoveryRateBucket>();
+
     public DbSet<User> Users => Set<User>();
     public DbSet<Branch> Branches => Set<Branch>();
     public DbSet<ServiceBay> ServiceBays => Set<ServiceBay>();
@@ -16,6 +18,7 @@ public sealed class CRMsystemDbContext(DbContextOptions<CRMsystemDbContext> opti
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<RecoveryRateBucket>().HasKey(x => x.Key);
         modelBuilder.Entity<Company>(entity =>
         {
             entity.ToTable("Companies");

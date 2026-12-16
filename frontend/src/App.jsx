@@ -1,3 +1,4 @@
+import PasswordRecovery from './PasswordRecovery'
 import { useEffect, useRef, useState } from 'react'
 import ClientTracking from './ClientTracking'
 import PublicRequest from './PublicRequest.jsx'
@@ -18,6 +19,7 @@ import { Boxlane, Icon } from './Ui'
 
 export default function App() {
   const path = window.location.pathname.replace(/\/$/, '')
+  if (path === '/forgot-password') return <PasswordRecovery />
   if (path === '/start') return <PwaStart />
   if (path === '/my-requests') return <MyRequests />
   const tracking = path.match(/^\/services\/([\da-f-]+)\/requests\/([\da-f-]+)$/i)
@@ -121,6 +123,7 @@ function Login() {
                     {!loading && <Icon name="forward" />}
                   </button>
                 </form>
+                <a className="recovery-action" href="/forgot-password">Забыли пароль?</a>
                 <InstallApp />
               </div>
               <div className="hero__media login-bay">

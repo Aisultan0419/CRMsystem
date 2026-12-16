@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.HttpOverrides;
+using System.Net;
 using Amazon.S3;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.RateLimiting;
@@ -20,6 +22,12 @@ var connectionString = builder.Configuration.GetConnectionString("CRMsystem")
 builder.Services.AddDbContext<CRMsystem.Data.CRMsystemDbContext>(options =>
     options.UseNpgsql(connectionString));
 
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    foreach (var proxy in (builder.Configuration["TRUSTED_PROXY_IPS"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        options.KnownProxies.Add(IPAddress.Parse(proxy));
+});
 builder.Services.AddAuthenticationConfiguration(builder.Configuration);
 builder.Services.AddScoped<PasswordHasher<CRMsystem.Models.User>>();
 builder.Services.AddScoped<IAuthService, AuthService>();
@@ -37,6 +45,10 @@ builder.Services.AddScoped<ClientTrackingRepository>();
 builder.Services.AddScoped<RequestWorkflowService>();
 builder.Services.AddScoped<RequestWorkflowRepository>();
 builder.Services.AddSingleton<IAccessTokenGenerator, JwtAccessTokenGenerator>();
+builder.Services.AddScoped<PasswordRecoveryRepository>();
+builder.Services.AddScoped<PasswordRecoveryService>();
+builder.Services.AddHttpClient("gmail", client => client.Timeout = TimeSpan.FromSeconds(20));
+builder.Services.AddSingleton<IRecoveryEmailSender, GmailEmailSender>();
 builder.Services.AddControllers();
 var limits = builder.Configuration.GetRequiredSection("PublicRequests").Get<PhotoLimits>()!;
 if (limits.MaxPhotos < 0 || limits.MaxPhotoBytes < 1)
@@ -55,6 +67,9 @@ builder.Services.AddSingleton<IAmazonS3>(_ => new AmazonS3Client(
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("passwordRecovery", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.AddPolicy("publicRequests", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
@@ -77,12 +92,20 @@ builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
+app.Logger.LogInformation(
+    "Gmail configuration presence: EMAIL_ADDRESS={EmailAddressPresent} GMAIL_CLIENT_ID={ClientIdPresent} GMAIL_CLIENT_SECRET={ClientSecretPresent} GMAIL_REFRESH_TOKEN={RefreshTokenPresent}",
+    !string.IsNullOrWhiteSpace(app.Configuration["EMAIL_ADDRESS"]),
+    !string.IsNullOrWhiteSpace(app.Configuration["GMAIL_CLIENT_ID"]),
+    !string.IsNullOrWhiteSpace(app.Configuration["GMAIL_CLIENT_SECRET"]),
+    !string.IsNullOrWhiteSpace(app.Configuration["GMAIL_REFRESH_TOKEN"]));
+
 app.UseSwagger();
 app.UseSwaggerUI(options =>
 {
     options.SwaggerEndpoint("v1/swagger.json", "CRMsystem API v1");
 });
 
+app.UseForwardedHeaders();
 app.UseHttpsRedirection();
 app.UseRouting();
 app.Use(async (context, next) =>

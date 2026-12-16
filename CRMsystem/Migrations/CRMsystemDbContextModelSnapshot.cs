@@ -69,6 +69,25 @@ namespace CRMsystem.Migrations
                     b.ToTable("Companies", (string)null);
                 });
 
+            modelBuilder.Entity("CRMsystem.Models.RecoveryRateBucket", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("LastRequest")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("WindowStart")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("RecoveryRateBuckets");
+                });
+
             modelBuilder.Entity("CRMsystem.Models.ServiceBay", b =>
                 {
                     b.Property<Guid>("CompanyId")
@@ -291,7 +310,19 @@ namespace CRMsystem.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int>("ResetAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ResetExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ResetHash")
+                        .HasColumnType("text");
+
                     b.Property<int>("Role")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SessionVersion")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");

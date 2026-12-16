@@ -368,3 +368,6 @@ dialog > .actions { margin-top: var(--xl); }
   .login-split { grid-template-rows: 1fr; }
   .login-bay { display: none; }
 }
+
+.recovery-action { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 8px; color: inherit; text-align: center; }
+.recovery-action:disabled { opacity: .5; cursor: default; }

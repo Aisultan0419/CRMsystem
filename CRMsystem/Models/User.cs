@@ -12,6 +12,11 @@ public class User
 
     public string PasswordHash { get; set; } = string.Empty;
 
+    public int SessionVersion { get; set; }
+    public string? ResetHash { get; set; }
+    public DateTime? ResetExpiresAt { get; set; }
+    public int ResetAttempts { get; set; }
+
     public string? AvatarObjectKey { get; set; }
 
     public UserRole Role { get; set; }

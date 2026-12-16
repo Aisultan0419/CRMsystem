@@ -19,6 +19,7 @@ public sealed class JwtAccessTokenGenerator(IConfiguration configuration) : IAcc
         var token = new JwtSecurityToken(_issuer, _audience,
             [new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
              new Claim("CompanyId", user.CompanyId.ToString()),
+             new Claim("SessionVersion", user.SessionVersion.ToString()),
              new Claim("Role", user.Role.ToString())],
             expires: expiresAt,
             signingCredentials: new SigningCredentials(_signingKey, SecurityAlgorithms.HmacSha256));
