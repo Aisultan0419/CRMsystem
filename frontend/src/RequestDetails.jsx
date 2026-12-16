@@ -3,7 +3,7 @@ import { getRequest, getWorkflow, changeRequest, requestDate, requestError } fro
 import RequestWorkflow from './RequestWorkflow'
 import RequestStatus from './RequestStatus'
 import RequestPhotoGallery from './RequestPhotoGallery'
-import { Avatar, Icon } from './Ui'
+import { Avatar, Icon, RefreshButton } from './Ui'
 import './requests.css'
 
 export default function RequestDetails({ requestId }) {
@@ -52,7 +52,10 @@ export default function RequestDetails({ requestId }) {
         <div><div className="request-heading"><h1>Заявка № {data.number}</h1><RequestStatus status={data.status} /></div>
           <p className="request-meta">Создана <time dateTime={data.createdAt}>{requestDate(data.createdAt)}</time></p>
         </div>
-        {historyButton}
+        <div className="actions">
+          <RefreshButton onClick={() => window.location.reload()} title="Обновить страницу заявки" />
+          {historyButton}
+        </div>
       </header>
       <div className="request-sheet">
         <article className="request-content">

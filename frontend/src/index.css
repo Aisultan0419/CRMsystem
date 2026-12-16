@@ -332,21 +332,18 @@ dialog > .actions { margin-top: var(--xl); }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
 
-@media (max-width: 860px) and (orientation: portrait), (max-width: 700px) {
+@media (max-width: 1024px) {
   .login-page .wrap { width: min(100% - 48px, 500px); }
   .login-split {
     grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr;
+    grid-template-rows: 1fr;
     gap: 24px;
     padding-block: 24px;
   }
   .login-card { width: 100%; padding-block: 12px; }
   .login-card h1 { font-size: 1.875rem; margin-top: 28px; }
   .login-description { margin-bottom: 20px; }
-  .login-bay { min-height: 160px; max-height: min(85vw, 440px); container-type: size; }
-}
-@media (min-width: 541px) and (max-width: 860px) and (orientation: portrait) {
-  .login-split { align-content: center; grid-template-rows: auto min(440px, 40svh); }
+  .login-bay { display: none; }
 }
 @media (max-width: 760px), (pointer: coarse) {
   :root, dialog { --control-height: 44px; }
@@ -363,10 +360,6 @@ dialog > .actions { margin-top: var(--xl); }
     border-radius: 16px 16px 0 0;
   }
   dialog .actions > button { flex: 1 1 auto; }
-}
-@media (max-height: 690px) and (max-width: 700px) {
-  .login-split { grid-template-rows: 1fr; }
-  .login-bay { display: none; }
 }
 
 .recovery-action { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 8px; color: inherit; text-align: center; }
