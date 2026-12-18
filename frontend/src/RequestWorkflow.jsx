@@ -54,7 +54,7 @@ export default function RequestWorkflow({ request, onRefresh, children }) {
       body = { proposalType: type, message, plannedStartAt: start, plannedEndAt: end }
     } else if (responding) {
       path = 'proposal/respond'
-      body = { accepted: action === 'accept', message }
+      body = { proposalId: w.proposalId, accepted: action === 'accept', message }
     } else if (action === 'assignment') {
       body = { employeeIds: values.getAll('employees'), serviceBayId: values.get('bay') || null }
     } else if (action === 'reject') body = { reason: message }

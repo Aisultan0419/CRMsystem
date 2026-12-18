@@ -7,7 +7,7 @@ namespace CRMsystem.Controllers;
 
 [ApiController, Authorize, Route("api/profile")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class ProfileController(ProfileService profiles, IConfiguration config) : ControllerBase
+public sealed class ProfileController(ProfileService profiles, IConfiguration config, IWebHostEnvironment environment) : ControllerBase
 {
     private bool Session(out Guid company, out Guid id)
     {
@@ -38,9 +38,9 @@ public sealed class ProfileController(ProfileService profiles, IConfiguration co
 
     public sealed class PasswordChange
     {
-        [Required] public string CurrentPassword { get; init; } = "";
-        [Required] public string NewPassword { get; init; } = "";
-        [Required, Compare(nameof(NewPassword), ErrorMessage = "Пароли не совпадают.")]
+        [Required, StringLength(1024)] public string CurrentPassword { get; init; } = "";
+        [Required, NewPassword] public string NewPassword { get; init; } = "";
+        [Required, StringLength(128), Compare(nameof(NewPassword), ErrorMessage = "Пароли не совпадают.")]
         public string ConfirmPassword { get; init; } = "";
     }
 
@@ -51,7 +51,7 @@ public sealed class ProfileController(ProfileService profiles, IConfiguration co
         if (!await profiles.ChangePasswordAsync(company, id, body.CurrentPassword, body.NewPassword, ct))
             return Problem(detail: "Не удалось подтвердить текущий пароль.", statusCode: 400);
         Response.Cookies.Delete(AuthCookie.Name, AuthCookie.CreateOptions(Request, DateTime.UtcNow,
-            config.GetValue<bool>("Authentication:CrossSiteCookie")));
+            config.GetValue<bool>("Authentication:CrossSiteCookie"), environment.IsDevelopment()));
         return NoContent();
     }
 }

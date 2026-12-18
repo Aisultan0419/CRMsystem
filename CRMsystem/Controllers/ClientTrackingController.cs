@@ -2,11 +2,13 @@ using System.ComponentModel.DataAnnotations;
 using CRMsystem.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace CRMsystem.Controllers;
 
 [ApiController, AllowAnonymous, Route("api/public/services/{companyId:guid}/requests/{id:guid}")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+[EnableRateLimiting("publicRead")]
 public sealed class ClientTrackingController(ClientTrackingService service) : ControllerBase
 {
     public sealed record Reply([Required] Guid? ProposalId, [Required] bool? Accepted, [StringLength(5000)] string? Message);
@@ -21,6 +23,7 @@ public sealed class ClientTrackingController(ClientTrackingService service) : Co
     }
 
     [HttpPost("proposal/respond")]
+    [EnableRateLimiting("clientReply")]
     public async Task<IActionResult> Respond(Guid companyId, Guid id, Reply body, CancellationToken ct)
     {
         var hash = ClientTrackingService.TokenHash(Request.Headers.Authorization.ToString());

@@ -13,7 +13,7 @@ public sealed class PasswordRecoveryController(PasswordRecoveryService service) 
     public sealed record CodeRequest([Required, EmailAddress, StringLength(254)] string Email);
     public sealed record ResetRequest([Required, EmailAddress, StringLength(254)] string Email,
         [Required, RegularExpression("^[0-9]{6}$")] string Code,
-        [Required, StringLength(1024)] string Password);
+        [Required, NewPassword] string Password);
 
     [HttpPost("request")]
     public async Task<IActionResult> RequestCode(CodeRequest request, CancellationToken ct)

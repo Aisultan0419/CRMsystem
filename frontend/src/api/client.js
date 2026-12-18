@@ -31,6 +31,8 @@ export async function apiRequest(path, { redirectOnUnauthorized = true, ...optio
     ...options,
     credentials: path.startsWith('/api/public/') ? 'omit' : 'include',
     headers: {
+      ...(!path.startsWith('/api/public/') && !['GET', 'HEAD', 'OPTIONS'].includes((options.method || 'GET').toUpperCase())
+        ? { 'X-CRM-Request': '1' } : {}),
       ...(options.body && !(options.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
       ...options.headers,
     },

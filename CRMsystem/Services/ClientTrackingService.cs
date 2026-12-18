@@ -51,8 +51,8 @@ public sealed class ClientTrackingService(ClientTrackingRepository repository, R
             if (r.ClientTokenHash == null || !CryptographicOperations.FixedTimeEquals(hash, r.ClientTokenHash))
                 throw new InvalidClientLinkException();
             if (r.ProposalId != offer) throw new WorkflowError("Предложение изменилось. Проверьте актуальные условия.", true);
-            await workflow.Respond(r, null, accepted, message, ct);
-        }, ct);
+            await workflow.Respond(r, null, offer, accepted, message, ct);
+        }, ct, hash);
 }
 
 public sealed class InvalidClientLinkException : Exception { }

@@ -54,7 +54,7 @@ export default function EmployeeDialog({ mode, employee, onClose, onSaved }) {
         <label>Роль<select name="role" defaultValue={employee?.role}>
           {Object.entries(roles).filter(([role]) => owner || role !== 'Manager').map(([key, value]) => <option key={key} value={key}>{value}</option>)}
         </select></label>
-        {creating && <label>Пароль<input name="password" type="password" autoComplete="new-password" required /></label>}
+        {creating && <label>Пароль · от 12 до 128 символов<input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required /></label>}
       </>}
       {error && <p role="alert" className="login-error">{error}</p>}
       <div className="actions"><button type="button" className="secondary" onClick={onClose}>Отмена</button>

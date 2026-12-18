@@ -1,5 +1,9 @@
 # CRMsystem
 
+Подробное описание процессов, ролей, статусов, базы данных, API и доступа к файлам: [PROJECT_DESCRIPTION.md](PROJECT_DESCRIPTION.md).
+
+Внесённые исправления безопасности, проверки и оставшиеся вопросы: [SECURITY_FIXES.md](SECURITY_FIXES.md).
+
 ## Вход
 
 Frontend: React/Vite (`frontend`), backend: монолит ASP.NET Core (`CRMsystem`).

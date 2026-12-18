@@ -11,7 +11,7 @@ public sealed class UserRepository(CRMsystemDbContext dbContext) : IUserReposito
         Guid companyId, Guid employeeId, UserRole[] managedRoles, string fullName, string email,
         UserRole role, CancellationToken cancellationToken)
     {
-        var user = await dbContext.Users.SingleOrDefaultAsync(
+        var user = await dbContext.Users.AsNoTracking().SingleOrDefaultAsync(
             candidate => candidate.CompanyId == companyId && candidate.Id == employeeId
                 && managedRoles.Contains(candidate.Role), cancellationToken);
         if (user is null)
@@ -24,21 +24,24 @@ public sealed class UserRepository(CRMsystemDbContext dbContext) : IUserReposito
             && EF.Property<string>(candidate, "NormalizedEmail") == normalizedEmail, cancellationToken))
             return EmployeeUpdateStatus.DuplicateEmail;
 
-        user.FullName = fullName;
-        user.Email = email;
-        user.Role = role;
         try
         {
-            await dbContext.SaveChangesAsync(cancellationToken);
-            return EmployeeUpdateStatus.Updated;
+            var count = await dbContext.Users.Where(u => u.CompanyId == companyId && u.Id == employeeId
+                    && managedRoles.Contains(u.Role) && u.SessionVersion == user.SessionVersion)
+                .ExecuteUpdateAsync(update => update.SetProperty(u => u.FullName, fullName)
+                    .SetProperty(u => u.Email, email).SetProperty(u => u.Role, role)
+                    .SetProperty(u => u.SessionVersion, u => u.SessionVersion + 1)
+                    .SetProperty(u => u.ResetHash, (string?)null)
+                    .SetProperty(u => u.ResetExpiresAt, (DateTime?)null)
+                    .SetProperty(u => u.ResetAttempts, 0), cancellationToken);
+            return count == 1 ? EmployeeUpdateStatus.Updated : EmployeeUpdateStatus.NotFound;
         }
-        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+        catch (PostgresException exception) when (exception is
         {
             SqlState: PostgresErrorCodes.UniqueViolation,
             ConstraintName: "IX_Users_NormalizedEmail"
         })
         {
-            dbContext.Entry(user).State = EntityState.Detached;
             return EmployeeUpdateStatus.DuplicateEmail;
         }
     }
@@ -86,7 +89,11 @@ public sealed class UserRepository(CRMsystemDbContext dbContext) : IUserReposito
         await dbContext.Users
             .Where(user => user.CompanyId == companyId && user.Id == employeeId
                 && managedRoles.Contains(user.Role) && user.IsActive)
-            .ExecuteUpdateAsync(update => update.SetProperty(user => user.IsActive, false), cancellationToken) == 1;
+            .ExecuteUpdateAsync(update => update.SetProperty(user => user.IsActive, false)
+                .SetProperty(user => user.SessionVersion, user => user.SessionVersion + 1)
+                .SetProperty(user => user.ResetHash, (string?)null)
+                .SetProperty(user => user.ResetExpiresAt, (DateTime?)null)
+                .SetProperty(user => user.ResetAttempts, 0), cancellationToken) == 1;
 
     public async Task<(IReadOnlyList<EmployeeAccount> Items, int TotalCount)> FindEmployeesAsync(
         Guid companyId, UserRole[] managedRoles, string? search, UserRole? role, int page, int pageSize,

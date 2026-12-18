@@ -67,6 +67,31 @@ builder.Services.AddSingleton<IAmazonS3>(_ => new AmazonS3Client(
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, ct) =>
+    {
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retry))
+            context.HttpContext.Response.Headers.RetryAfter = Math.Ceiling(retry.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        await context.HttpContext.Response.WriteAsJsonAsync(new { detail = "Слишком много запросов. Попробуйте позже." }, ct);
+    };
+    options.AddPolicy("login", context => RateLimitPartition.GetSlidingWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new SlidingWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), SegmentsPerWindow = 6, QueueLimit = 0 }));
+    options.AddPolicy("publicRead", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    options.AddPolicy("clientReply", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 15, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    // Bound simultaneous work and add a company budget for anonymous uploads.
+    // These limits are per instance; an edge/shared limiter is still needed across replicas.
+    options.GlobalLimiter = PartitionedRateLimiter.CreateChained(
+        PartitionedRateLimiter.Create<HttpContext, string>(_ => RateLimitPartition.GetConcurrencyLimiter("api",
+            _ => new ConcurrencyLimiterOptions { PermitLimit = 64, QueueLimit = 0 })),
+        PartitionedRateLimiter.Create<HttpContext, string>(context =>
+            context.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName == "publicRequests"
+                ? RateLimitPartition.GetFixedWindowLimiter("upload:" + context.Request.RouteValues["companyId"],
+                    _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 })
+                : RateLimitPartition.GetNoLimiter("other")));
     options.AddPolicy("passwordRecovery", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
@@ -99,13 +124,26 @@ app.Logger.LogInformation(
     !string.IsNullOrWhiteSpace(app.Configuration["GMAIL_CLIENT_SECRET"]),
     !string.IsNullOrWhiteSpace(app.Configuration["GMAIL_REFRESH_TOKEN"]));
 
-app.UseSwagger();
-app.UseSwaggerUI(options =>
-{
-    options.SwaggerEndpoint("v1/swagger.json", "CRMsystem API v1");
-});
-
 app.UseForwardedHeaders();
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI(options => options.SwaggerEndpoint("v1/swagger.json", "CRMsystem API v1"));
+}
+else
+{
+    app.UseExceptionHandler(handler => handler.Run(async context =>
+    {
+        var imageUnavailable = context.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>()?.Error
+            is ImageProcessingUnavailableException;
+        context.Response.StatusCode = imageUnavailable ? StatusCodes.Status503ServiceUnavailable : StatusCodes.Status500InternalServerError;
+        await context.Response.WriteAsJsonAsync(new { detail = imageUnavailable
+            ? "Обработка изображений временно недоступна. Повторите позже."
+            : "Внутренняя ошибка сервера." });
+    }));
+    app.UseHsts();
+}
+
 app.UseHttpsRedirection();
 app.UseRouting();
 app.Use(async (context, next) =>
@@ -124,8 +162,9 @@ app.Use(async (context, next) =>
 });
 if (!string.IsNullOrWhiteSpace(frontendOrigin))
 app.UseCors("Frontend");
-app.UseAuthentication();
+app.UseMiddleware<ApiSecurityMiddleware>();
 app.UseRateLimiter();
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();

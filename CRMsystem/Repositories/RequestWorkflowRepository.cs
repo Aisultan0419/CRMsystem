@@ -8,7 +8,7 @@ public sealed record EmployeeChoice(Guid Id, string Name);
 public sealed record BayChoice(Guid Id, int Number);
 public sealed record RequestHistoryItem(Guid Id, ServiceRequestStatus Status, string? EmployeeName, string? Message,
     DateTimeOffset CreatedAt, ServiceProposalType? ProposalType, DateTimeOffset? PlannedStartAt, DateTimeOffset? PlannedEndAt);
-public sealed record WorkflowView(ServiceRequestStatus Status, ServiceProposalType? ProposalType, DateTimeOffset? PlannedStartAt,
+public sealed record WorkflowView(ServiceRequestStatus Status, Guid? ProposalId, ServiceProposalType? ProposalType, DateTimeOffset? PlannedStartAt,
     DateTimeOffset? PlannedEndAt, Guid? ServiceBayId, bool HoldsBay, List<EmployeeChoice> Assigned, List<EmployeeChoice> Employees,
     List<BayChoice> Bays, List<RequestHistoryItem> Events);
 
@@ -18,7 +18,7 @@ public sealed class RequestWorkflowRepository(CRMsystemDbContext db)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
         var view = await db.ServiceRequests.AsNoTracking().AsSplitQuery().Where(r => r.CompanyId == company && r.Id == id)
-            .Select(r => new WorkflowView(r.Status, r.ProposalType, r.PlannedStartAt, r.PlannedEndAt, r.ServiceBayId,
+            .Select(r => new WorkflowView(r.Status, r.ProposalId, r.ProposalType, r.PlannedStartAt, r.PlannedEndAt, r.ServiceBayId,
                 db.ServiceBays.Any(b => b.CompanyId == company && b.OccupiedByRequestId == id),
                 r.Employees.OrderBy(e => e.Employee.FullName).Select(e => new EmployeeChoice(e.EmployeeId, e.Employee.FullName)).ToList(),
                 db.Users.Where(u => u.CompanyId == company && u.IsActive).OrderBy(u => u.FullName).Select(u => new EmployeeChoice(u.Id, u.FullName)).ToList(),
@@ -31,12 +31,18 @@ public sealed class RequestWorkflowRepository(CRMsystemDbContext db)
         return view;
     }
 
-    public async Task<bool> ChangeAsync(Guid company, Guid id, Func<ServiceRequest, Task> change, CancellationToken ct)
+    public async Task<bool> ChangeAsync(Guid company, Guid id, Func<ServiceRequest, Task> change, CancellationToken ct,
+        byte[]? clientTokenHash = null)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var request = (await db.ServiceRequests.FromSql($"""
+        // Invalid client secrets must not lock a real request before authentication.
+        var query = clientTokenHash is null ? db.ServiceRequests.FromSql($"""
             SELECT * FROM "ServiceRequests" WHERE "CompanyId"={company} AND "Id"={id} FOR UPDATE
-            """).ToListAsync(ct)).SingleOrDefault();
+            """) : db.ServiceRequests.FromSql($"""
+            SELECT * FROM "ServiceRequests" WHERE "CompanyId"={company} AND "Id"={id}
+                AND "ClientTokenHash"={clientTokenHash} FOR UPDATE
+            """);
+        var request = (await query.ToListAsync(ct)).SingleOrDefault();
         if (request == null) return false;
         await change(request);
         await db.SaveChangesAsync(ct);

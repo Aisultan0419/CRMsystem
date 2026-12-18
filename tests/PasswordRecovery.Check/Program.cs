@@ -8,6 +8,11 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.AspNetCore.Identity;
 if (args.Contains("--gmail-diagnostics")) { await GmailDiagnostics.Run(); return; }
+if (args.Contains("--security-check")) {
+    try { await SecurityChecks.Run(args.Contains("--without-native")); }
+    catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
+    return;
+}
 var options = new DbContextOptionsBuilder<CRMsystemDbContext>().UseNpgsql("Host=127.0.0.1;Port=55439;Database=recovery_check;Username=recovery").Options;
 await using var db = new CRMsystemDbContext(options);
 await db.Database.MigrateAsync();

@@ -69,8 +69,10 @@ public sealed class RequestWorkflowService(RequestWorkflowRepository repo)
         return bay;
     }
 
-    public async Task Respond(ServiceRequest r, Guid? actor, bool accepted, string? message, CancellationToken ct)
+    public async Task Respond(ServiceRequest r, Guid? actor, Guid proposalId, bool accepted, string? message, CancellationToken ct)
     {
+        if (proposalId == Guid.Empty || r.ProposalId != proposalId)
+            throw new WorkflowError("Предложение изменилось. Проверьте актуальные условия.", true);
         Require(r, AwaitingCustomer);
         if (accepted && r.ProposalType != ServiceProposalType.RemoteSolution && r.ServiceBayId is Guid bay)
             await AvailableAssignment(r, bay, true, ct);
@@ -142,6 +144,6 @@ public sealed class RequestWorkflowService(RequestWorkflowRepository repo)
         Record(r, actor, "Причина отклонения: " + Required(reason), clientMessage: "Автосервис отклонил заявку.");
     }
 
-    public Task<bool> ChangeAsync(Guid company, Guid id, Func<ServiceRequest, Task> action, CancellationToken ct) =>
-        repo.ChangeAsync(company, id, action, ct);
+    public Task<bool> ChangeAsync(Guid company, Guid id, Func<ServiceRequest, Task> action, CancellationToken ct,
+        byte[]? clientTokenHash = null) => repo.ChangeAsync(company, id, action, ct, clientTokenHash);
 }

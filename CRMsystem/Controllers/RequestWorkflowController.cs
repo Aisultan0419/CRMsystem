@@ -14,8 +14,8 @@ public sealed class RequestWorkflowController(RequestWorkflowService s) : Contro
     public record RejectBody([Required, StringLength(5000)] string? Reason);
     public record ProposalBody([Required] ServiceProposalType? ProposalType, [StringLength(5000)] string? Message,
         DateTimeOffset? PlannedStartAt, DateTimeOffset? PlannedEndAt);
-    public record ResponseBody([Required] bool? Accepted, [StringLength(5000)] string? Message);
-    public record AssignmentBody([Required] Guid[]? EmployeeIds, Guid? ServiceBayId);
+    public record ResponseBody([Required] Guid? ProposalId, [Required] bool? Accepted, [StringLength(5000)] string? Message);
+    public record AssignmentBody([Required, MaxLength(100)] Guid[]? EmployeeIds, Guid? ServiceBayId);
 
     [HttpGet("workflow")]
     public async Task<IActionResult> Get(Guid id, CancellationToken ct)
@@ -43,7 +43,7 @@ public sealed class RequestWorkflowController(RequestWorkflowService s) : Contro
 
     [HttpPost("proposal/respond")]
     public Task<IActionResult> Respond(Guid id, ResponseBody body, CancellationToken ct) =>
-        Change(id, (r, actor) => s.Respond(r, actor, body.Accepted!.Value, body.Message, ct), ct);
+        Change(id, (r, actor) => s.Respond(r, actor, body.ProposalId!.Value, body.Accepted!.Value, body.Message, ct), ct);
 
     [HttpPut("assignment")]
     public Task<IActionResult> Assign(Guid id, AssignmentBody body, CancellationToken ct) =>

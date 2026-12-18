@@ -10,6 +10,7 @@ namespace CRMsystem.Controllers;
 public sealed class PublicRequestsController(PublicRequestService service, PhotoLimits limits) : ControllerBase
 {
     [HttpGet]
+    [EnableRateLimiting("publicRead")]
     public async Task<IActionResult> Get(Guid companyId, CancellationToken ct)
     {
         var info = await service.GetAsync(companyId, ct);

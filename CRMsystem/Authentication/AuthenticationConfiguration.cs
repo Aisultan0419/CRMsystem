@@ -37,7 +37,8 @@ public static class AuthenticationConfiguration
                     var db = context.HttpContext.RequestServices.GetRequiredService<CRMsystemDbContext>();
                     var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id && u.CompanyId == companyId,
                         context.HttpContext.RequestAborted);
-                    if (user is null || !user.IsActive || user.SessionVersion.ToString() != version)
+                    if (user is null || !user.IsActive || user.SessionVersion.ToString() != version
+                        || principal.FindFirst("Role")?.Value != user.Role.ToString())
                         context.Fail("Session revoked");
                 },
                 OnMessageReceived = context =>

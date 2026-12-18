@@ -32,7 +32,8 @@ function PasswordDialog({ onDismiss }) {
         ['confirmPassword', 'Подтверждение нового пароля', 'new-password'],
       ].map(([name, label, autoComplete]) => <label key={name}>{label}
         <span className="profile-password-input">
-          <input name={name} type={visible[name] ? 'text' : 'password'} autoComplete={autoComplete} required />
+          <input name={name} type={visible[name] ? 'text' : 'password'} autoComplete={autoComplete}
+            minLength={name === 'currentPassword' ? undefined : 12} maxLength={name === 'currentPassword' ? 1024 : 128} required />
           <button type="button" className="quiet icon-button" aria-label={visible[name] ? 'Скрыть пароль' : 'Показать пароль'}
             title={visible[name] ? 'Скрыть пароль' : 'Показать пароль'}
             onClick={() => setVisible(current => ({ ...current, [name]: !current[name] }))}>
@@ -40,7 +41,7 @@ function PasswordDialog({ onDismiss }) {
           </button>
         </span>
       </label>)}
-      <small>После смены пароля потребуется войти снова.</small>
+      <small>Новый пароль: от 12 до 128 символов. После смены все сеансы будут завершены.</small>
       {error && <p role="alert" className="login-error">{error}</p>}
       <div className="actions">
         <button type="button" className="secondary" onClick={onDismiss}>Отмена</button>

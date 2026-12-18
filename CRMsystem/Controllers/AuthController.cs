@@ -1,14 +1,17 @@
 using CRMsystem.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using System.ComponentModel.DataAnnotations;
 
 namespace CRMsystem.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public sealed class AuthController(IAuthService authService, IConfiguration configuration) : ControllerBase
+public sealed class AuthController(IAuthService authService, IConfiguration configuration, IWebHostEnvironment environment) : ControllerBase
 {
-    public sealed record LoginRequest(string? Email, string? Password);
+    public sealed record LoginRequest([Required, StringLength(254)] string? Email,
+        [Required, StringLength(1024)] string? Password);
     public sealed record LoginResponse(DateTime ExpiresAt);
 
     [Authorize]
@@ -23,6 +26,7 @@ public sealed class AuthController(IAuthService authService, IConfiguration conf
 
     [AllowAnonymous]
     [HttpPost("login")]
+    [EnableRateLimiting("login")]
     [ProducesResponseType(typeof(LoginResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken cancellationToken)
@@ -35,7 +39,7 @@ public sealed class AuthController(IAuthService authService, IConfiguration conf
 
         Response.Cookies.Append(AuthCookie.Name, result.AccessToken,
             AuthCookie.CreateOptions(Request, result.ExpiresAt,
-                configuration.GetValue<bool>("Authentication:CrossSiteCookie")));
+                configuration.GetValue<bool>("Authentication:CrossSiteCookie"), environment.IsDevelopment()));
         return Ok(new LoginResponse(result.ExpiresAt));
     }
 }

@@ -17,7 +17,7 @@ public sealed class EmployeesController(IEmployeeService employees) : Controller
     public sealed record CreateEmployeeRequest(
         [Required] string FullName,
         [Required, EmailAddress] string Email,
-        [Required] string Password,
+        [Required, NewPassword] string Password,
         [Required] string Role);
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

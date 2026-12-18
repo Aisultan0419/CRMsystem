@@ -8,3 +8,5 @@
 !.env.example
 *.csproj.user
 repomix-output.xml
+.tmp/
+.taste-skill/
