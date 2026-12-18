@@ -23,7 +23,7 @@ export default function BranchProfile({ branchId }) {
   }, [branchId, revision])
 
   return <main className="workspace branch-profile">
-    <a className="back-link" href="/branches"><Icon name="back" />Все филиалы</a>
+    <a className="back-link" href="/staff/branches"><Icon name="back" />Все филиалы</a>
     <header className="page-header">
       <div className="branch-title">
         <h1>{branch?.name || 'Профиль филиала'}</h1>

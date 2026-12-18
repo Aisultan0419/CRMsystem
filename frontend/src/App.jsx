@@ -18,14 +18,18 @@ import MyRequests from './MyRequests'
 import { Boxlane, Icon } from './Ui'
 
 export default function App() {
-  const path = window.location.pathname.replace(/\/$/, '')
-  if (path === '/forgot-password') return <PasswordRecovery />
-  if (path === '/start') return <PwaStart />
-  if (path === '/my-requests') return <MyRequests />
+  const pathname = window.location.pathname
+  const path = pathname.replace(/^\/(?:staff|client)(?=\/|$)/, '').replace(/\/$/, '')
+  if (pathname === '/staff/') return <PwaStart />
+  if (pathname === '/client/') return <MyRequests />
   const tracking = path.match(/^\/services\/([\da-f-]+)\/requests\/([\da-f-]+)$/i)
-  if (tracking) return <ClientTracking companyId={tracking[1]} requestId={tracking[2]} />
   const request = path.match(/^\/services\/([^/]+)\/request$/i)
-  if (request) return <PublicRequest companyId={request[1]} />
+  if (pathname.startsWith('/client/')) {
+    if (tracking) return <ClientTracking companyId={tracking[1]} requestId={tracking[2]} />
+    if (request) return <PublicRequest companyId={request[1]} />
+    return <MyRequests />
+  }
+  if (path === '/forgot-password') return <PasswordRecovery />
   const requestDetails = path.match(/^\/requests\/([\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})$/i)
   if (requestDetails) return <ManagementLayout path="/requests"><RequestDetails requestId={requestDetails[1]} /></ManagementLayout>
   if (path === '/dashboard') return <ManagementLayout path={path}><Dashboard /></ManagementLayout>
@@ -64,11 +68,15 @@ function Login() {
     try {
       await login(email.trim(), password)
       setPassword('')
-      window.location.replace('/requests')
+      window.location.replace('/staff/requests')
     } catch (error) {
       setError(error instanceof ApiError
         ? error.status === 401
           ? 'Неверный email или пароль. Проверьте данные и попробуйте ещё раз.'
+          : error.status === 403
+            ? 'Запрос входа заблокирован. Обновите страницу. Если ошибка повторяется, проверьте настройки доступа frontend к API.'
+          : error.status === 429
+            ? 'Слишком много попыток входа. Подождите минуту и попробуйте снова.'
           : 'Не удалось войти. Попробуйте ещё раз позже.'
         : 'Не удалось связаться с сервером. Проверьте подключение и попробуйте ещё раз.')
     } finally {
@@ -123,7 +131,7 @@ function Login() {
                     {!loading && <Icon name="forward" />}
                   </button>
                 </form>
-                <a className="recovery-action" href="/forgot-password">Забыли пароль?</a>
+                <a className="recovery-action" href="/staff/forgot-password">Забыли пароль?</a>
                 <InstallApp />
               </div>
               <div className="hero__media login-bay">

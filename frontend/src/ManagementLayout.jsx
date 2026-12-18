@@ -23,14 +23,14 @@ function Navigation({ path, role, managesEmployees }) {
         <div key={heading}>
           <p>{heading}</p>
           {links.map(([id, name]) => id === 'employees' && !managesEmployees ? null :
-            <a key={id} href={'/' + id} aria-current={path === '/' + id ? 'page' : undefined}
+            <a key={id} href={'/staff/' + id} aria-current={path === '/' + id ? 'page' : undefined}
               aria-label={name} title={name}>
               <Icon name={id} size={19} /><span>{name}</span>
             </a>)}
         </div>)}
     </nav>
     <InstallApp />
-    <a className="account-link" href="/" aria-label={roleName + ' · На страницу входа'}
+    <a className="account-link" href="/staff/login" aria-label={roleName + ' · На страницу входа'}
       title={roleName + ' · На страницу входа'}>
       <span className="account-icon"><Icon name="person" size={18} /></span>
       <span><strong>{roleName}</strong><small>На страницу входа</small></span>
@@ -125,7 +125,7 @@ export default function ManagementLayout({ path, children }) {
     } catch { /* Keep the choice for this visit. */ }
   }, [branches, branchId, storageKey])
   useEffect(() => {
-    if (user && path === '/employees' && !managesEmployees) window.location.replace('/requests')
+    if (user && path === '/employees' && !managesEmployees) window.location.replace('/staff/requests')
   }, [path, user, managesEmployees])
   if (sessionError) return <main className="panel session-state"><p role="alert" className="login-error">{branchError(sessionError)}</p><button className="secondary" onClick={() => location.reload()}>Повторить</button></main>
   if (!user || (path === '/employees' && !managesEmployees)) return <p className="session-state" role="status">Загрузка…</p>

@@ -40,7 +40,7 @@ export default function RequestDetails({ requestId }) {
   }, [data])
 
   return <main className="workspace request-details">
-    <a className="back-link" href={'/requests' + window.location.search}><Icon name="back" />К списку заявок</a>
+    <a className="back-link" href={'/staff/requests' + window.location.search}><Icon name="back" />К списку заявок</a>
     {(!data || error) && <header className="page-header"><h1>Заявка{data && ` № ${data.number}`}</h1>{data && <RequestStatus status={data.status} />}</header>}
     {error ? <section className="directory" role="alert"><p className="login-error">{requestError(error)}</p>
       {error.status !== 404 && error.status !== 403 && <button className="secondary" onClick={() => setRevision(value => value + 1)}>Повторить</button>}

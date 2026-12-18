@@ -27,7 +27,7 @@ function Bay({ bay }) {
       <span className="bay-state">{request?.awaitingDeparture ? 'Ожидает выезда' : isBusy ? 'Занят' : 'Свободен'}</span>
       {request && <>
         <p className="board-vehicle">{request.vehicleMake} {request.vehicleModel}</p>
-        <a className="board-request" href={'/requests/' + request.id}>Заявка № {request.number}<Icon name="open" size={14} /></a>
+        <a className="board-request" href={'/staff/requests/' + request.id}>Заявка № {request.number}<Icon name="open" size={14} /></a>
       </>}
     </div>
   </article>

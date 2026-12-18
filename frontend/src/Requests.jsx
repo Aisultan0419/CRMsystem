@@ -17,7 +17,7 @@ const rowTime = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-d
 function RequestRow({ request, returnQuery }) {
   const { id, number, customerName, customerPhone, vehicleMake, vehicleModel, branch, status, createdAt } = request
   const created = new Date(createdAt)
-  return <a className="request-row" href={`/requests/${id}?${returnQuery}`}>
+  return <a className="request-row" href={`/staff/requests/${id}?${returnQuery}`}>
     <span className="request-number"><span className="sr-only">Заявка </span>№{number}</span>
     <div className="person-cell">
       <Avatar name={customerName} />
@@ -84,7 +84,7 @@ export default function Requests() {
     setError(null)
     const params = new URLSearchParams()
     Object.entries(query).forEach(([key, value]) => { if (value !== '' || key === 'branchId') params.set(key, value) })
-    window.history.replaceState(null, '', '/requests?' + params)
+    window.history.replaceState(null, '', '/staff/requests?' + params)
     const timer = setTimeout(() => {
       listRequests(query, controller.signal).then(result => {
         if (controller.signal.aborted) return

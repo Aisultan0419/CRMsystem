@@ -10,3 +10,5 @@
 repomix-output.xml
 .tmp/
 .taste-skill/
+*.dmp
+*.mdmp

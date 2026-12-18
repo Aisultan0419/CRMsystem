@@ -1,0 +1,15 @@
+{
+  "id": "/client/",
+  "name": "Boxlane · Клиент",
+  "short_name": "Boxlane Клиент",
+  "lang": "ru",
+  "start_url": "/client/my-requests",
+  "scope": "/client/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "/boxlane-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/boxlane-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

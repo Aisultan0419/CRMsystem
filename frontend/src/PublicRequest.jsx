@@ -66,7 +66,7 @@ export default function PublicRequest({ companyId }) {
     try {
       const result = await apiRequest(url + '/requests', { method: 'POST', body: data })
       saveRequest({ companyId, requestId: result.id, token: result.token })
-      window.location.assign('/services/' + companyId + '/requests/' + result.id + '#token=' + result.token)
+      window.location.assign('/client/services/' + companyId + '/requests/' + result.id + '#token=' + result.token)
     } catch (e) {
       if (e.fields) {
         const mapped = {}

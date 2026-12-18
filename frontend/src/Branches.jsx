@@ -28,7 +28,7 @@ export default function Branches() {
         </div>
         {items.map(branch => <article className="branch-line" key={branch.id}>
           <h2 id={'branch-' + branch.id}>
-            <a href={`/branches/${branch.id}`}>
+            <a href={`/staff/branches/${branch.id}`}>
               <span className="branch-icon"><Icon name="branches" size={19} /></span>
               {branch.name}<Icon name="next" size={15} />
             </a>

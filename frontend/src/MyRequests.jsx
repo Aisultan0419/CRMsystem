@@ -94,7 +94,7 @@ export default function MyRequests() {
         </form>
         <p role="status">{notice}</p>
         <p>На iPhone у Safari и установленного приложения могут быть отдельные списки. Скопируйте ссылку из Safari и вставьте её здесь.</p>
-      </section><section><a href="/">Вход для сотрудников</a><InstallApp /></section></aside>
+      </section><section><InstallApp /></section></aside>
     </div>
   </ClientSite>
 }

@@ -95,6 +95,7 @@ internal static class SecurityChecks
             start.Environment["ACCESS_KEY_ID"] = "test"; start.Environment["SECRET_ACCESS_KEY"] = "test";
             start.Environment["Frontend__Origin"] = "http://127.0.0.1:55443";
             start.Environment["Authentication__CrossSiteCookie"] = "false";
+            start.Environment["PhotoCleanup__Enabled"] = "false"; // Covered by the isolated photo-cleanup test mode.
             start.Environment["Logging__EventLog__LogLevel__Default"] = "None";
             foreach (var key in new[] { "EMAIL_ADDRESS", "GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_REFRESH_TOKEN" })
                 start.Environment[key] = "";
@@ -117,12 +118,13 @@ internal static class SecurityChecks
                 throw new Exception("Test API failed: " + lastPing + "\n" + output[^Math.Min(output.Length, 6000)..]);
             }
             Check(ready, "isolated test API started");
-            async Task<HttpResponseMessage> Send(HttpMethod method, string path, object? body = null, string? cookie = null, bool csrf = true, string? bearer = null) {
+            async Task<HttpResponseMessage> Send(HttpMethod method, string path, object? body = null, string? cookie = null, bool csrf = true, string? bearer = null, string? origin = null) {
                 using var message = new HttpRequestMessage(method, path);
                 if (body != null) message.Content = JsonContent.Create(body);
                 if (csrf) message.Headers.Add("X-CRM-Request", "1");
                 if (cookie != null) message.Headers.Add("Cookie", cookie);
                 if (bearer != null) message.Headers.Authorization = new("Bearer", bearer);
+                if (origin != null) message.Headers.Add("Origin", origin);
                 return await http.SendAsync(message);
             }
             async Task<string> Login(string email) {
@@ -159,11 +161,29 @@ internal static class SecurityChecks
             }
             using (var csrf = await Send(HttpMethod.Post, "/api/auth/login", new { email = owner.Email, password = "Old-password-123" }, csrf: false))
                 Check(csrf.StatusCode == HttpStatusCode.Forbidden, "login CSRF rejected");
+            using (var legacy = await Send(HttpMethod.Post, "/api/auth/login", new { email = owner.Email, password = "Old-password-123" },
+                csrf: false, origin: "http://127.0.0.1:55443"))
+                Check(legacy.StatusCode == HttpStatusCode.OK, "trusted legacy frontend can log in without marker");
+            using (var wrongPassword = await Send(HttpMethod.Post, "/api/auth/login", new { email = owner.Email, password = "wrong" },
+                csrf: false, origin: "http://127.0.0.1:55443"))
+                Check(wrongPassword.StatusCode == HttpStatusCode.Unauthorized, "trusted origin still requires correct credentials");
+            using (var sameOrigin = await Send(HttpMethod.Post, "/api/auth/login", new { email = owner.Email, password = "Old-password-123" },
+                csrf: false, origin: "http://127.0.0.1:55442"))
+                Check(sameOrigin.StatusCode == HttpStatusCode.OK, "same-origin frontend can log in without marker");
+            foreach (var rejectedOrigin in new[] { "https://hostile.invalid", "null", "http://127.0.0.1:55444" })
+            foreach (var marker in new[] { false, true }) {
+                using var blocked = await Send(HttpMethod.Post, "/api/auth/login", new { email = owner.Email, password = "Old-password-123" },
+                    csrf: marker, origin: rejectedOrigin);
+                Check(blocked.StatusCode == HttpStatusCode.Forbidden, $"untrusted origin blocked, marker={marker}, origin={rejectedOrigin}");
+            }
             var ownerCookie = await Login(owner.Email);
             var managerCookie = await Login(manager.Email);
             var techCookie = await Login(technician.Email);
             using (var csrf = await Send(HttpMethod.Post, $"/api/requests/{request.Id}/review", cookie: ownerCookie, csrf: false))
                 Check(csrf.StatusCode == HttpStatusCode.Forbidden, "bodyless action CSRF rejected");
+            using (var legacyAction = await Send(HttpMethod.Post, $"/api/requests/{request.Id}/review", cookie: ownerCookie,
+                csrf: false, origin: "http://127.0.0.1:55443"))
+                Check(legacyAction.StatusCode == HttpStatusCode.NoContent, "trusted legacy frontend can perform bodyless action");
             using (var preflight = new HttpRequestMessage(HttpMethod.Options, "/api/auth/login")) {
                 preflight.Headers.Add("Origin", "https://hostile.invalid");
                 preflight.Headers.Add("Access-Control-Request-Method", "POST");

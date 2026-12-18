@@ -26,7 +26,7 @@ function SecretLink() {
       <h2><Icon name="requests" />Ссылка на заявку</h2>
       <p>Сохраните ссылку, чтобы вернуться к заявке и ответить автосервису.</p>
       <div className="client-actions">
-        <a href="/my-requests">Мои заявки</a>
+        <a href="/client/my-requests">Мои заявки</a>
         <button className="secondary" onClick={copy}>
           <Icon name={notice === 'Ссылка скопирована' ? 'check' : 'copy'} size={16} />Скопировать ссылку
         </button>

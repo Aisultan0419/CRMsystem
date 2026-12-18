@@ -1,0 +1,213 @@
+// Run after `npm run build` in frontend. Uses an isolated Chromium profile.
+import http from 'node:http'
+import fs from 'node:fs'
+import path from 'node:path'
+import { spawn } from 'node:child_process'
+import assert from 'node:assert/strict'
+
+const company = '12345678-1234-1234-1234-123456789abc'
+const request = '23456789-1234-1234-1234-123456789abc'
+const branch = '34567890-1234-1234-1234-123456789abc'
+const token = 'A'.repeat(43)
+const legacyLink = `/services/${company}/requests/${request}#token=${token}`
+const trackingLink = '/client' + legacyLink
+const manifests = ['staff', 'client'].map(app => JSON.parse(fs.readFileSync(`frontend/dist/${app}.webmanifest`, 'utf8')))
+assert.notEqual(manifests[0].id, manifests[1].id)
+for (const manifest of manifests) {
+  assert(manifest.start_url.startsWith(manifest.scope))
+  assert(!manifests.find(other => other !== manifest && manifest.scope.startsWith(other.scope)))
+}
+
+let offline = false
+const server = http.createServer((req, res) => {
+  if (offline) { req.socket.destroy(); return }
+  const name = path.join('frontend/dist', new URL(req.url, 'http://localhost').pathname)
+  const file = fs.existsSync(name) && fs.statSync(name).isFile() ? name : 'frontend/dist/index.html'
+  res.setHeader('Content-Type', ({ '.js': 'application/javascript', '.html': 'text/html', '.css': 'text/css',
+    '.webmanifest': 'application/manifest+json', '.png': 'image/png' })[path.extname(file)] || 'application/octet-stream')
+  fs.createReadStream(file).pipe(res)
+})
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+const origin = 'http://127.0.0.1:' + server.address().port
+const chrome = spawn(process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', [
+  '--headless', '--disable-gpu', '--remote-debugging-port=0',
+  '--user-data-dir=' + path.resolve('.tmp/pwa-split-' + Date.now()), 'about:blank',
+], { windowsHide: true })
+let ws
+try {
+  const wsurl = await new Promise((resolve, reject) => {
+    chrome.stderr.on('data', data => {
+      const match = String(data).match(/DevTools listening on (ws:\/\/[^\s]+)/)
+      if (match) resolve(match[1])
+    })
+    chrome.once('error', reject)
+    chrome.once('exit', () => reject(Error('Chrome exited')))
+  })
+  const tabs = await (await fetch('http://' + new URL(wsurl).host + '/json/list')).json()
+  ws = new WebSocket(tabs.find(tab => tab.type === 'page').webSocketDebuggerUrl)
+  await new Promise(resolve => { ws.onopen = resolve })
+  let id = 0
+  const pending = new Map()
+  ws.onmessage = event => {
+    const message = JSON.parse(event.data)
+    if (message.id) {
+      const call = pending.get(message.id)
+      pending.delete(message.id)
+      if (message.error) call.reject(Error(JSON.stringify(message.error)))
+      else call.resolve(message.result)
+    }
+  }
+  const send = (method, params = {}) => new Promise((resolve, reject) => {
+    pending.set(++id, { resolve, reject })
+    ws.send(JSON.stringify({ id, method, params }))
+  })
+  const ev = async expression => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }))?.result?.value
+  async function wait(expression) {
+    for (let n = 0; n < 160; n++) {
+      if (await ev(expression)) return
+      await new Promise(resolve => setTimeout(resolve, 50))
+    }
+    throw Error('UI condition failed: ' + expression + ' ' + await ev('location.href + " " + document.body.innerText.slice(0, 500)'))
+  }
+  async function goto(url, condition) {
+    await send('Page.navigate', { url: origin + url })
+    if (condition) await wait(`document.readyState === 'complete' && (${condition})`)
+    else await wait(`location.href === ${JSON.stringify(origin + url)} && document.readyState === 'complete'`)
+  }
+  async function manifest(app) {
+    await wait(`document.querySelector('link[rel=manifest]')?.getAttribute('href') === '/${app}.webmanifest'`)
+    const result = await send('Page.getAppManifest')
+    assert.equal(result.url, origin + '/' + app + '.webmanifest')
+    assert.deepEqual(result.errors, [])
+    assert.deepEqual(JSON.parse(result.data), manifests[app === 'staff' ? 0 : 1])
+  }
+  const noStaffLinks = `![...document.querySelectorAll('a')].some(a => a.pathname.startsWith('/staff/') || a.textContent.includes('для сотрудников'))`
+  const noClientLinks = `![...document.querySelectorAll('a')].some(a => a.pathname.startsWith('/client/'))`
+  const emptyList = `document.body.innerText.includes('Пока нет сохранённых заявок')`
+  await send('Page.enable')
+  await send('Network.enable')
+  // Mock API only: documents, manifests, icons and the SW are real built files.
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+    Object.defineProperty(navigator, 'standalone', {get: () => sessionStorage.standalone === '1'});
+    // Chromium still emits its native event under an iPhone UA; Safari does not.
+    window.addEventListener('beforeinstallprompt', event => {
+      if (!event.testPrompt) { event.preventDefault(); event.stopImmediatePropagation(); }
+    });
+    const realFetch = window.fetch.bind(window);
+    window.fetch = async (input, options = {}) => {
+      const url = new URL(input, location.origin);
+      if (!url.pathname.startsWith('/api/')) return realFetch(input, options);
+      const p = url.pathname;
+      const user = {userId: '${request}', companyId: '${company}', role: 'Owner'};
+      let status = 200, data;
+      if (p === '/api/auth/me') { status = sessionStorage.authError ? 503 : sessionStorage.staff ? 200 : 401; data = user; }
+      else if (p === '/api/auth/login') { sessionStorage.staff = '1'; data = user; }
+      else if (p === '/api/branches' || p === '/api/requests/branches') data = [{id:'${branch}',name:'Филиал',address:'Адрес'}];
+      else if (p === '/api/requests') data = {items:[],totalCount:0,page:1,pageSize:20};
+      else if (p === '/api/public/services/${company}') data = {name:'Компания',branches:[{id:'${branch}',name:'Филиал',address:'Адрес'}],maxPhotos:2,maxPhotoBytes:1000000};
+      else if (p === '/api/public/services/${company}/requests') data = {id:'${request}',token:'${token}'};
+      else if (p === '/api/public/services/${company}/requests/${request}') {
+        if (options.headers?.Authorization !== 'Bearer ${token}') status = 401;
+        data = {company:'Компания',branch:{id:'${branch}',name:'Филиал',address:'Адрес'},number:42,vehicleMake:'Test',vehicleModel:'Car',status:1,history:[],photos:[],employees:[],photosExpireAt:new Date(Date.now()+1800000),createdAt:new Date()};
+      } else data = {};
+      return new Response(JSON.stringify(data), {status,headers:{'content-type':'application/json'}});
+    }` })
+
+  await goto('/staff/', `location.pathname === '/staff/login' && !!document.querySelector('#email')`)
+  await manifest('staff')
+  assert(await ev(noClientLinks))
+  await ev(`sessionStorage.staff = '1'`)
+  await send('Page.navigate', { url: origin + '/staff/' })
+  await wait(`location.pathname === '/staff/requests' && !!document.querySelector('.management')`)
+  await manifest('staff')
+  assert(await ev(noClientLinks))
+  await goto('/client/my-requests', emptyList)
+  await manifest('client')
+  assert(await ev(noStaffLinks))
+  await goto('/client/requests', emptyList)
+  assert(await ev(noStaffLinks), 'client scope never renders staff UI')
+  await goto('/staff/services/' + company + '/request', `!!document.querySelector('#email')`)
+  assert(await ev(noClientLinks), 'staff scope never renders client UI')
+
+  // Legacy secret links and saved items keep the same company, request and token.
+  await ev(`localStorage.setItem('boxlane.customerRequests.v1', JSON.stringify([{companyId:'${company}',requestId:'${request}',token:'${token}'}]))`)
+  await send('Page.navigate', { url: origin + legacyLink })
+  await wait(`location.pathname === '/client/services/${company}/requests/${request}' && location.hash === '#token=${token}' && document.body.innerText.includes('Заявка № 42')`)
+  await manifest('client')
+  assert(await ev(`document.body.innerText.includes('Филиал') && ${noStaffLinks}`))
+  await goto('/client/my-requests', `document.body.innerText.includes('Заявка № 42')`)
+  assert.equal(await ev(`document.querySelector('a[href*="/services/"]').getAttribute('href')`), trackingLink)
+  await ev(`document.querySelector('button.danger').click()`)
+  await wait(emptyList)
+  for (const link of [legacyLink, trackingLink]) {
+    await ev(`(() => {const input = document.querySelector('input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(origin + link)}); input.dispatchEvent(new Event('input',{bubbles:true}));})()`)
+    await ev(`document.querySelector('form').requestSubmit()`)
+    await wait(`document.body.innerText.includes('Заявка сохранена.')`)
+    assert.equal(await ev(`JSON.parse(localStorage.getItem('boxlane.customerRequests.v1')).length`), 1)
+  }
+  await goto(`/client/services/${company}/request`, `!!document.querySelector('[name=branchId]')`)
+  await ev(`for (const el of document.querySelectorAll('form [name]')) el.value = el.tagName === 'SELECT' ? '${branch}' : 'test'; document.querySelector('form').requestSubmit()`)
+  await wait(`location.hash === '#token=${token}' && document.body.innerText.includes('Заявка № 42')`)
+  await manifest('client')
+
+  await send('Page.navigate', { url: origin + '/requests?branchId=' + branch + '&page=2' })
+  await wait(`location.pathname === '/staff/requests' && new URLSearchParams(location.search).get('branchId') === '${branch}'`)
+  await ev(`delete sessionStorage.staff`)
+  await goto('/staff/requests', `location.pathname === '/staff/login' && !!document.querySelector('#email')`)
+  await ev(`sessionStorage.authError = '1'`)
+  await goto('/staff/', `document.body.innerText.includes('Не удалось проверить вход')`)
+  assert(await ev(noClientLinks), 'session failure stays in staff app')
+  await ev(`delete sessionStorage.authError`)
+  await send('Page.navigate', { url: origin + '/start' })
+  await wait(`location.pathname === '/staff/login' && !!document.querySelector('#email')`)
+
+  // Chromium device emulation checks routing/layout, not native OS installation.
+  for (const [userAgent, width, ios] of [
+    ['Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36', 393, false],
+    ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1', 390, true],
+    ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36', 1440, false],
+  ]) {
+    await send('Network.setUserAgentOverride', { userAgent })
+    await send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 500 })
+    for (const [app, url, condition] of [
+      ['staff', '/staff/login', `!!document.querySelector('#email')`],
+      ['client', '/client/my-requests', `!!document.querySelector('.client-site')`],
+    ]) {
+      await goto(url, condition)
+      await manifest(app)
+      assert(await ev('document.documentElement.scrollWidth <= innerWidth'), 'no horizontal overflow: ' + userAgent)
+      if (ios) {
+        await ev(`document.querySelector('.pwa-install button').click()`)
+        await wait(`document.body.innerText.includes('На экран Домой')`)
+      } else {
+        await ev(`(() => {const e = new Event('beforeinstallprompt', {cancelable:true}); e.testPrompt = true; e.prompt = async () => {window.prompted = true}; window.dispatchEvent(e)})()`)
+        await wait(`!!document.querySelector('.pwa-install button')`)
+        await ev(`new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`)
+        await ev(`document.querySelector('.pwa-install button').click()`)
+        assert(await ev('window.prompted'), 'deferred install prompt')
+      }
+    }
+  }
+  await ev(`sessionStorage.standalone = '1'`)
+  for (const url of ['/staff/login', '/client/my-requests']) {
+    await goto(url, `!!document.querySelector('main')`)
+    assert(await ev(`!document.querySelector('.pwa-install')`), 'no install button in standalone app')
+  }
+  await ev(`delete sessionStorage.standalone`)
+  await wait(`!!navigator.serviceWorker.controller`)
+  assert.equal(await ev(`(async () => (await navigator.serviceWorker.getRegistrations()).length)()`), 1, 'existing single SW registration')
+  offline = true
+  for (const url of ['/staff/', '/client/my-requests', `/client/services/${company}/requests/${request}`]) {
+    await send('Page.navigate', { url: origin + url })
+    await wait(`document.body.innerText.includes('Нет соединения с сервером')`)
+    assert(await ev(`!document.querySelector('a[href^="/staff"],a[href^="/client"]')`))
+  }
+  offline = false
+  await goto('/client/my-requests', `document.body.innerText.includes('Заявка № 42')`)
+  console.log('PASS distinct valid manifests; staff session/401/failure; client isolation; legacy URLs/fragments/filters; saved links/import/creation/company/branch; Android/iOS/desktop emulation; install prompt/iOS instructions; shared SW/offline/recovery')
+} finally {
+  ws?.close()
+  chrome.kill()
+  server.closeAllConnections()
+  server.close()
+}

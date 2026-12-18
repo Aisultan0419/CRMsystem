@@ -50,6 +50,6 @@ export default function PasswordRecovery() {
       <button className="btn login-submit" disabled={loading || !!apiConfigurationError}>{loading ? 'Подождите…' : step === 'email' ? 'Получить код' : 'Сохранить пароль'}</button>
       {step === 'reset' && <><button className="quiet recovery-action" type="button" disabled={loading || remaining > 0} onClick={e => submit(e, true)}>{remaining > 0 ? `Повторить отправку через ${remaining} с` : 'Отправить код повторно'}</button><button className="quiet recovery-action" type="button" disabled={loading} onClick={() => { setStep('email'); setError(''); setNotice(''); setPassword(''); setConfirmation('') }}>Изменить email</button></>}
     </form>}
-    <a className="recovery-action" href="/">{step === 'done' ? 'Перейти ко входу' : 'Вернуться ко входу'}</a>
+    <a className="recovery-action" href="/staff/login">{step === 'done' ? 'Перейти ко входу' : 'Вернуться ко входу'}</a>
   </div><div className="hero__media login-bay"><img src="/login-workshop.webp" alt="" width="1122" height="1402" /></div></div></div></section></main>
 }

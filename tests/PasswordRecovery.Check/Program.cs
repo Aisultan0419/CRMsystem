@@ -8,6 +8,11 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.AspNetCore.Identity;
 if (args.Contains("--gmail-diagnostics")) { await GmailDiagnostics.Run(); return; }
+if (args.Contains("--photo-cleanup-check")) {
+    try { await PhotoCleanupChecks.Run(); }
+    catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
+    return;
+}
 if (args.Contains("--security-check")) {
     try { await SecurityChecks.Run(args.Contains("--without-native")); }
     catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }

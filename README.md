@@ -1,5 +1,7 @@
 # CRMsystem
 
+Automatic request-photo retention, configuration, migration and tests: [PHOTO_CLEANUP.md](PHOTO_CLEANUP.md).
+
 Подробное описание процессов, ролей, статусов, базы данных, API и доступа к файлам: [PROJECT_DESCRIPTION.md](PROJECT_DESCRIPTION.md).
 
 Внесённые исправления безопасности, проверки и оставшиеся вопросы: [SECURITY_FIXES.md](SECURITY_FIXES.md).

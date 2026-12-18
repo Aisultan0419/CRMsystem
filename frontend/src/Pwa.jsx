@@ -1,26 +1,25 @@
 import { useEffect, useState } from 'react'
 import { Icon } from './Ui'
 import { apiRequest } from './api/client'
-import { ClientSite } from './ClientSite'
 
 export function PwaStart() {
   const [error, setError] = useState(false)
   useEffect(() => {
     const controller = new AbortController()
     apiRequest('/api/auth/me', { redirectOnUnauthorized: false, cache: 'no-store', signal: controller.signal })
-      .then(() => { if (!controller.signal.aborted) location.replace('/requests') })
+      .then(() => { if (!controller.signal.aborted) location.replace('/staff/requests') })
       .catch(e => {
         if (controller.signal.aborted) return
-        if (e.status === 401) location.replace('/my-requests')
+        if (e.status === 401) location.replace('/staff/login')
         else setError(true)
       })
     return () => controller.abort()
   }, [])
-  return <ClientSite company="Boxlane" title="Вход в Boxlane">
+  return <main className="panel session-state">
     {error ? <div className="panel"><p>Не удалось проверить вход. Проверьте соединение.</p>
-      <button onClick={() => location.reload()}>Повторить</button> <a href="/my-requests">Мои заявки</a></div>
+      <button onClick={() => location.reload()}>Повторить</button></div>
       : <p role="status">Проверяем вход…</p>}
-  </ClientSite>
+  </main>
 }
 
 let pendingInstall = null
@@ -35,6 +34,7 @@ window.addEventListener('appinstalled', () => {
 })
 
 export function InstallApp() {
+  const appName = location.pathname.startsWith('/staff/') ? 'Boxlane · Сотрудники' : 'Boxlane · Клиент'
   const [prompt, setPrompt] = useState(pendingInstall)
   const [instructions, setInstructions] = useState(false)
   useEffect(() => {
@@ -56,8 +56,8 @@ export function InstallApp() {
   }
 
   return <div className="pwa-install"><button className="quiet" type="button" onClick={install}
-    aria-label="Установить Boxlane" title="Установить Boxlane"
-    aria-expanded={!prompt ? instructions : undefined}><Icon name="download" /><span>Установить Boxlane</span></button>
+    aria-label={'Установить ' + appName} title={'Установить ' + appName}
+    aria-expanded={!prompt ? instructions : undefined}><Icon name="download" /><span>Установить {appName}</span></button>
     {instructions && <p role="status">В Safari откройте меню «Поделиться», выберите «На экран Домой» и нажмите «Добавить».</p>}
   </div>
 }

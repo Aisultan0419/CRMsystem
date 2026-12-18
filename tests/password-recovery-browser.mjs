@@ -27,8 +27,8 @@ async function wait(q){for(let n=0;n<100;n++){if(await ev(q))return;await new Pr
 const goto=p=>send('Page.navigate',{url:origin+p})
 await send('Page.enable');
 await send('Page.addScriptToEvaluateOnNewDocument',{source:`window.fetch=async(u,o)=>new Response(JSON.stringify(u.endsWith('/request')?{retryAfter:60,message:'???? ??????? ????????, ??? ????? ?????????.'}:{message:'?????? ???????'}),{status:200,headers:{'content-type':'application/json'}})`});
-await goto('/'); await wait("!!document.querySelector('a[href=\"/forgot-password\"]')");
-await goto('/forgot-password'); await wait("!!document.querySelector('#recovery-email')");
+await goto('/'); await wait("!!document.querySelector('a[href=\"/staff/forgot-password\"]')");
+await goto('/staff/forgot-password'); await wait("!!document.querySelector('#recovery-email')");
 for(const width of [390,1440]) {
  await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width===390});
  assert(await ev('document.documentElement.scrollWidth <= innerWidth'),'no overflow '+width);

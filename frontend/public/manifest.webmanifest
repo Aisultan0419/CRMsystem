@@ -1,10 +1,10 @@
 {
   "id": "/",
-  "name": "Boxlane",
+  "name": "Boxlane · Сотрудники",
   "short_name": "Boxlane",
   "lang": "ru",
-  "start_url": "/start",
-  "scope": "/",
+  "start_url": "/staff/",
+  "scope": "/staff/",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#ffffff",

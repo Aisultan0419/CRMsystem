@@ -6,7 +6,7 @@ self.addEventListener('fetch', event => {
   if (request.mode !== 'navigate' || request.method !== 'GET') return
   const url = new URL(request.url)
   if (url.origin !== self.location.origin ||
-      !/^\/(?:$|(?:start|my-requests|requests|branches|employees|dashboard|services)(?:\/|$))/.test(url.pathname)) return
+      !/^\/(?:$|(?:staff|client|start|my-requests|requests|branches|employees|dashboard|services|profile|forgot-password)(?:\/|$))/.test(url.pathname)) return
 
   event.respondWith(fetch(request, { cache: 'no-store' }).catch(() => new Response(
     `<!doctype html><html lang="ru"><meta charset="utf-8">

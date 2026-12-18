@@ -17,7 +17,7 @@ function PasswordDialog({ onDismiss }) {
     setError('')
     try {
       await apiRequest('/api/profile/password', { method: 'POST', body: JSON.stringify(values) })
-      window.location.replace('/')
+      window.location.replace('/staff/login')
     } catch (e) {
       setError(e.detail || 'Не удалось сменить пароль. Попробуйте ещё раз.')
       setBusy(false)
@@ -149,7 +149,7 @@ export default function Profile() {
           <button type="button" className="secondary" aria-haspopup="dialog" onClick={() => setShowPassword(true)}>
             <Icon name="password" />Сменить пароль
           </button>
-          <button type="button" className="secondary" onClick={() => window.location.assign('/')}>
+          <button type="button" className="secondary" onClick={() => window.location.assign('/staff/login')}>
             <Icon name="logout" />Выйти из аккаунта
           </button>
         </div>

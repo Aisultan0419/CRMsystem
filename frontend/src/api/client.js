@@ -39,7 +39,7 @@ export async function apiRequest(path, { redirectOnUnauthorized = true, ...optio
   })
 
   if (!response.ok) {
-    if (redirectOnUnauthorized && response.status === 401 && !path.startsWith('/api/public/') && path !== '/api/auth/login') window.location.replace('/')
+    if (redirectOnUnauthorized && response.status === 401 && !path.startsWith('/api/public/') && path !== '/api/auth/login') window.location.replace('/staff/login')
     let detail = ''
     const type = response.headers.get('content-type') || ''
     if (type.includes('json')) {

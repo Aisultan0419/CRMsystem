@@ -1,6 +1,6 @@
 export const storageKey = 'boxlane.customerRequests.v1'
 const guid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
-const route = new RegExp('^/services/(' + guid + ')/requests/(' + guid + ')/?$', 'i')
+const route = new RegExp('^/(?:client/)?services/(' + guid + ')/requests/(' + guid + ')/?$', 'i')
 const fragment = /^#token=([A-Za-z0-9_-]{42}[AEIMQUYcgkosw048])$/
 
 export function parseTrackingLink(value) {
@@ -14,7 +14,7 @@ export function parseTrackingLink(value) {
 }
 
 export function trackingPath({ companyId, requestId, token }) {
-  return '/services/' + companyId + '/requests/' + requestId + '#token=' + token
+  return '/client/services/' + companyId + '/requests/' + requestId + '#token=' + token
 }
 
 export function savedRequests() {
