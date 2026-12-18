@@ -57,6 +57,12 @@ builder.Services.AddSingleton(limits);
 builder.Services.AddScoped<PublicRequestService>();
 builder.Services.AddScoped<PublicRequestRepository>();
 builder.Services.AddScoped<RequestPhotoStorage>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddOptions<PhotoCleanupOptions>().Bind(builder.Configuration.GetSection(PhotoCleanupOptions.Section))
+    .ValidateDataAnnotations().ValidateOnStart();
+builder.Services.AddScoped<PhotoCleanupRepository>();
+builder.Services.AddScoped<PhotoCleanupService>();
+builder.Services.AddHostedService<PhotoCleanupBackgroundService>();
 builder.Services.AddSingleton<IAmazonS3>(_ => new AmazonS3Client(
     Environment.GetEnvironmentVariable("ACCESS_KEY_ID") ?? throw new InvalidOperationException("ACCESS_KEY_ID is required."),
     Environment.GetEnvironmentVariable("SECRET_ACCESS_KEY") ?? throw new InvalidOperationException("SECRET_ACCESS_KEY is required."),

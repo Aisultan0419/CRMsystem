@@ -26,7 +26,7 @@ public sealed class RequestFieldException(string fieldName, string message) : Ex
 }
 
 public sealed class PublicRequestService(PublicRequestRepository repository, RequestPhotoStorage storage,
-    PhotoLimits limits, ILogger<PublicRequestService> logger)
+    PhotoLimits limits, ILogger<PublicRequestService> logger, TimeProvider? timeProvider = null)
 {
     public Task<PublicService?> GetAsync(Guid company, CancellationToken ct) => repository.GetAsync(company, ct);
 
@@ -50,28 +50,37 @@ public sealed class PublicRequestService(PublicRequestRepository repository, Req
             VehicleMake = form.VehicleMake.Trim(), VehicleModel = form.VehicleModel.Trim(),
             Description = form.Description.Trim()
         };
+        for (var i = 0; i < form.Photos.Count; i++)
+        {
+            var id = Guid.NewGuid();
+            request.Media.Add(new ServiceRequestMedia
+            {
+                Id = id, CompanyId = company, CreatedAt = (timeProvider ?? TimeProvider.System).GetUtcNow(),
+                ObjectKey = RequestPhotoStorage.RequestPhotoKey(company, request.Id, id, formats[i].Extension)
+            });
+        }
+        // Commit ownership before PUT. A crash at any later point leaves a discoverable pending row.
+        await repository.ReservePhotosAsync(request.Media, ct);
         try
         {
-            for (var i = 0; i < form.Photos.Count; i++)
+            await repository.SaveAsync(request, async () =>
             {
-                var id = Guid.NewGuid();
-                using var stream = form.Photos[i].OpenReadStream();
-                var key = await storage.UploadAsync(company, request.Id, id,
-                    formats[i].Extension, formats[i].ContentType, stream, ct);
-                request.Media.Add(new ServiceRequestMedia
+                var media = request.Media.ToArray();
+                for (var i = 0; i < media.Length; i++)
                 {
-                    Id = id, CompanyId = company, ServiceRequestId = request.Id, ObjectKey = key
-                });
-            }
-            await repository.SaveAsync(request, ct);
+                    using var stream = form.Photos[i].OpenReadStream();
+                    await storage.PutAsync(media[i].ObjectKey, formats[i].ContentType, stream, ct);
+                }
+            }, ct);
             return new(request.Id, request.Number, WebEncoders.Base64UrlEncode(secret));
         }
         catch
         {
             foreach (var media in request.Media)
             {
-                try { await storage.DeleteAsync(media.ObjectKey); }
-                catch { logger.LogError("Failed to clean up media {MediaId} for request {RequestId}", media.Id, request.Id); }
+                if (ct.IsCancellationRequested) break; // Durable reservations are retried by the worker.
+                try { await repository.DiscardPhotoAsync(company, media.Id, m => storage.DeleteAsync(m.ObjectKey, ct), ct); }
+                catch (Exception error) { logger.LogError(error, "Failed to clean up media {MediaId} for company {CompanyId} request {RequestId}; pending record retained", media.Id, company, request.Id); }
             }
             throw;
         }

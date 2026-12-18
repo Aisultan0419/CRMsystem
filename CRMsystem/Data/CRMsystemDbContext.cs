@@ -46,6 +46,7 @@ public sealed class CRMsystemDbContext(DbContextOptions<CRMsystemDbContext> opti
         {
             entity.HasKey(r => new { r.CompanyId, r.Id });
             entity.HasIndex(r => new { r.CompanyId, r.Number }).IsUnique();
+            entity.HasIndex(r => new { r.CompanyId, r.Status, r.TerminalStatusAt });
             entity.HasOne(r => r.Branch).WithMany().HasForeignKey(r => new { r.CompanyId, r.BranchId });
         });
         modelBuilder.Entity<ServiceRequest>().Property(r => r.ClientTokenHash).HasMaxLength(32);
@@ -72,8 +73,11 @@ public sealed class CRMsystemDbContext(DbContextOptions<CRMsystemDbContext> opti
         modelBuilder.Entity<ServiceRequestMedia>(entity =>
         {
             entity.HasKey(m => new { m.CompanyId, m.Id });
+            entity.Property(m => m.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.HasIndex(m => new { m.CompanyId, m.CreatedAt }).HasFilter("\"ServiceRequestId\" IS NULL");
+            entity.HasOne<Company>().WithMany().HasForeignKey(m => m.CompanyId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(m => m.ServiceRequest).WithMany(r => r.Media)
-                .HasForeignKey(m => new { m.CompanyId, m.ServiceRequestId });
+                .HasForeignKey(m => new { m.CompanyId, m.ServiceRequestId }).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<User>(entity =>

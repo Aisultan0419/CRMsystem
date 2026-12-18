@@ -12,7 +12,7 @@ public sealed record WorkflowView(ServiceRequestStatus Status, Guid? ProposalId,
     DateTimeOffset? PlannedEndAt, Guid? ServiceBayId, bool HoldsBay, List<EmployeeChoice> Assigned, List<EmployeeChoice> Employees,
     List<BayChoice> Bays, List<RequestHistoryItem> Events);
 
-public sealed class RequestWorkflowRepository(CRMsystemDbContext db)
+public sealed class RequestWorkflowRepository(CRMsystemDbContext db, TimeProvider? timeProvider = null)
 {
     public async Task<WorkflowView?> ReadAsync(Guid company, Guid id, CancellationToken ct)
     {
@@ -44,7 +44,11 @@ public sealed class RequestWorkflowRepository(CRMsystemDbContext db)
             """);
         var request = (await query.ToListAsync(ct)).SingleOrDefault();
         if (request == null) return false;
+        var previousStatus = request.Status;
         await change(request);
+        if (request.Status != previousStatus)
+            request.TerminalStatusAt = request.Status is ServiceRequestStatus.Closed or ServiceRequestStatus.RemotelySolved or ServiceRequestStatus.Rejected
+                ? (timeProvider ?? TimeProvider.System).GetUtcNow() : null;
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return true;

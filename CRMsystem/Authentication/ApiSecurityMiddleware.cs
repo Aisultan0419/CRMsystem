@@ -1,7 +1,10 @@
 namespace CRMsystem;
 
-public sealed class ApiSecurityMiddleware(RequestDelegate next)
+public sealed class ApiSecurityMiddleware(RequestDelegate next, IConfiguration configuration, IWebHostEnvironment environment)
 {
+    private readonly string? frontendOrigin = configuration["Frontend:Origin"]
+        ?? (environment.IsDevelopment() ? "http://localhost:5173" : null);
+
     public async Task InvokeAsync(HttpContext context)
     {
         if (context.Request.Path.StartsWithSegments("/api"))
@@ -12,16 +15,25 @@ public sealed class ApiSecurityMiddleware(RequestDelegate next)
             context.Response.Headers["Referrer-Policy"] = "no-referrer";
             context.Response.Headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
 
-            // A cross-origin HTML form cannot set this header. Cross-origin scripts must pass
-            // the exact-origin CORS preflight. Apply to login too, preventing login CSRF.
+            // Browsers supply Origin on cross-origin writes. Validate it even when the marker
+            // is present. Accept the exact trusted frontend without the marker so an older
+            // deployed frontend remains usable. Clients without Origin must send the marker.
             var method = context.Request.Method;
             if (!HttpMethods.IsGet(method) && !HttpMethods.IsHead(method) && !HttpMethods.IsOptions(method)
-                && !context.Request.Path.StartsWithSegments("/api/public")
-                && context.Request.Headers["X-CRM-Request"] != "1")
+                && !context.Request.Path.StartsWithSegments("/api/public"))
             {
-                context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                await context.Response.WriteAsJsonAsync(new { detail = "Требуется заголовок X-CRM-Request." });
-                return;
+                var origins = context.Request.Headers.Origin;
+                var ownOrigin = context.Request.Scheme + "://" + context.Request.Host;
+                var trustedOrigin = origins.Count == 1 &&
+                    (string.Equals(origins[0], frontendOrigin, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(origins[0], ownOrigin, StringComparison.OrdinalIgnoreCase));
+                var marker = context.Request.Headers["X-CRM-Request"];
+                if (origins.Count > 0 ? !trustedOrigin : marker.Count != 1 || marker[0] != "1")
+                {
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    await context.Response.WriteAsJsonAsync(new { detail = "Источник запроса не разрешён. Обновите страницу или проверьте адрес frontend в настройках сервера." });
+                    return;
+                }
             }
         }
         await next(context);

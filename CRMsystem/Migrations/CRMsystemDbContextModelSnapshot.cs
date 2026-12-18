@@ -17,7 +17,7 @@ namespace CRMsystem.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.0")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -174,6 +174,9 @@ namespace CRMsystem.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset?>("TerminalStatusAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("VehicleMake")
                         .IsRequired()
                         .HasColumnType("text");
@@ -190,6 +193,8 @@ namespace CRMsystem.Migrations
                         .IsUnique();
 
                     b.HasIndex("CompanyId", "ServiceBayId");
+
+                    b.HasIndex("CompanyId", "Status", "TerminalStatusAt");
 
                     b.ToTable("ServiceRequests");
                 });
@@ -264,14 +269,22 @@ namespace CRMsystem.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
                     b.Property<string>("ObjectKey")
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<Guid>("ServiceRequestId")
+                    b.Property<Guid?>("ServiceRequestId")
                         .HasColumnType("uuid");
 
                     b.HasKey("CompanyId", "Id");
+
+                    b.HasIndex("CompanyId", "CreatedAt")
+                        .HasFilter("\"ServiceRequestId\" IS NULL");
 
                     b.HasIndex("CompanyId", "ServiceRequestId");
 
@@ -412,11 +425,16 @@ namespace CRMsystem.Migrations
 
             modelBuilder.Entity("CRMsystem.Models.ServiceRequestMedia", b =>
                 {
+                    b.HasOne("CRMsystem.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("CRMsystem.Models.ServiceRequest", "ServiceRequest")
                         .WithMany("Media")
                         .HasForeignKey("CompanyId", "ServiceRequestId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("ServiceRequest");
                 });

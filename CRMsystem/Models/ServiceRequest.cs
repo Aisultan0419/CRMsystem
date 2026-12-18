@@ -20,6 +20,7 @@ public sealed class ServiceRequest
     public required string VehicleModel { get; set; }
     public required string Description { get; set; }
     public ServiceRequestStatus Status { get; set; } = ServiceRequestStatus.New;
+    public DateTimeOffset? TerminalStatusAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public Branch Branch { get; set; } = null!;
     public ICollection<ServiceRequestMedia> Media { get; set; } = new List<ServiceRequestMedia>();
