@@ -9,13 +9,18 @@ Automatic request-photo retention, configuration, migration and tests: [PHOTO_CL
 ## Вход
 
 Frontend: React/Vite (`frontend`), backend: монолит ASP.NET Core (`CRMsystem`).
-После входа открывается раздел «Заявки» (`/requests`).
+После входа frontend проверяет сессию через `/api/auth/me` и открывает
+раздел «Заявки» (`/staff/requests`). Если сессия не подтверждена, форма показывает
+отдельную ошибку и остаётся на странице входа.
 
-1. Скопируйте `frontend/.env.example` в `frontend/.env.local`. Задайте
+1. Для локальной разработки скопируйте `frontend/.env.example` в `frontend/.env.local`. Задайте
    `VITE_API_URL` — полный базовый URL backend без `/api/auth/login`.
    Для локального HTTP-профиля из `launchSettings.json`: `http://localhost:5148`.
    Значение подставляется Vite при сборке; после изменения перезапустите dev-сервер
-   или пересоберите frontend. Без переменной форма показывает ошибку конфигурации.
+   или пересоберите frontend. В Development без переменной форма показывает ошибку
+   конфигурации. В production отсутствующая или пустая `VITE_API_URL` включает
+   same-origin: запросы идут на относительные `/api/*`. Непустой абсолютный URL
+   сохраняет прежний режим прямого обращения к backend.
 2. Если frontend и API имеют разные origin, задайте backend переменную
    `Frontend__Origin` с точным origin frontend, например `http://localhost:5173`
    (без пути и завершающего `/`). CORS разрешает credentials только этому origin.
@@ -38,7 +43,9 @@ Email ищется глобально после удаления пробело
 Успех — `200` с `{ "expiresAt": "…" }` и cookie `crm_access_token`;
 неверный email или пароль, а также неактивный аккаунт — `401`. JWT в JSON не возвращается.
 Cookie имеет `HttpOnly`, `Path=/`, `SameSite=Lax`, `Expires`, равный сроку JWT,
-и `Secure` при HTTPS. Все запросы API отправляются с `credentials: include`.
+и всегда `Secure` в production. Внутренние запросы API отправляются с
+`credentials: include` и `X-CRM-Request: 1` для изменяющих методов;
+публичные клиентские запросы сохраняют `credentials: omit` и Bearer-доступ.
 JWT Bearer проверяет подпись, issuer, audience и срок токена из cookie.
 
 Для frontend и API на разных сайтах задайте backend
@@ -48,6 +55,71 @@ cookie, поэтому предпочтительно размещение в п
 При TLS-терминации reverse proxy должен корректно передавать схему запроса
 и иметь настроенный доверенный forwarded headers middleware в приложении.
 Регистрация и refresh-токены не добавлены.
+
+### Same-origin через Render Static Site
+
+Целевой frontend: `https://fixaura.onrender.com`, upstream API:
+`https://fixaura-api.onrender.com`. Дополнительный proxy-сервис не нужен.
+Сначала проверьте конфигурацию на staging; следующие шаги выполняются вручную.
+
+1. В **Static Site → Redirects/Rewrites** добавьте правило выше SPA fallback:
+
+   | Source | Destination | Action |
+   |---|---|---|
+   | `/api/*` | `https://fixaura-api.onrender.com/api/*` | **Rewrite** |
+   | `/*` | `/index.html` | Rewrite |
+
+   Используйте Rewrite, а не Redirect. Backend должен оставаться доступен по
+   публичному upstream URL. Не направляйте `/api/*` на `index.html`.
+2. На backend сохраните `Frontend__Origin=https://fixaura.onrender.com`,
+   JWT-настройки, CSRF, rate limits и существующую проверку trusted proxy.
+   На время перехода оставьте текущее `Authentication__CrossSiteCookie`, чтобы
+   прежние сборки frontend могли продолжать обращаться напрямую к API.
+   Проверьте, что `/api/auth/me` через frontend возвращает JSON `401` без сессии,
+   `Cache-Control: no-store` и не перенаправляет браузер на upstream.
+3. В **Static Site → Environment** удалите `VITE_API_URL` (также из применяемой
+   Environment Group) либо задайте пустое значение. Не задавайте `/api`:
+   пути запросов уже содержат этот префикс. Пересоберите и опубликуйте frontend;
+   простого перезапуска недостаточно, поскольку Vite подставляет переменные при сборке.
+   Локальную `frontend/.env.local` с адресом Vite proxy менять не нужно.
+4. Проверьте Safari и установленное staff PWA: login идёт на frontend `/api/auth/login`,
+   ответ передаёт `Set-Cookie`, следующий `/api/auth/me` отправляет cookie и получает
+   `200`. При отказе cookie или ошибке проверки должна появиться ошибка на форме,
+   без перехода в рабочий раздел. Старые cookie API-хоста не переносятся:
+   после перехода потребуется повторный вход. Обновите старые открытые окна/PWA.
+5. После перехода на новую сборку задайте на backend
+   `Authentication__CrossSiteCookie=false` и примените настройку redeploy backend.
+   Это включает `SameSite=Lax`; `Secure`, `HttpOnly`, срок JWT и SessionVersion
+   сохраняются. Повторите вход и проверку сессии. Старые сборки, которые ещё
+   обращаются напрямую к API, после этого могут перестать авторизовываться.
+
+Перед завершением перехода проверьте отсутствие CDN-кеширования персональных
+API-ответов и `Set-Cookie`, сохранение статусов `401/403/404/429`, CSRF-отказ для
+постороннего Origin, корректный клиентский IP для rate limits, multipart-загрузку
+фото вплоть до разрешённого приложением размера, публичные ссылки и Bearer-доступ.
+Не расширяйте доверие к forwarded headers для обхода ошибок proxy.
+URL frontend, PWA scope, manifest и клиентские ссылки при этой схеме не меняются.
+
+Проверки из корня репозитория:
+
+```powershell
+node tests/auth-api.mjs
+# Собрать same-origin вариант, даже если в локальной .env.local указан API:
+Push-Location frontend
+$env:VITE_API_URL = ' '
+npm.cmd run build
+Remove-Item Env:VITE_API_URL
+Pop-Location
+node tests/auth-browser.mjs
+node tests/pwa-browser.mjs
+```
+
+`auth-api.mjs` проверяет production/dev-конфигурацию, credentials, CSRF-заголовок,
+публичный доступ и последовательность login → me. `auth-browser.mjs` проверяет
+форму и передачу настоящей HttpOnly/Secure cookie через локальный HTTP-сервер в
+Chrome, без подмены fetch. Тест использует исключение Secure для loopback в Chrome;
+он не заменяет проверку TLS, Rewrite Render и физического iOS. Для браузерных тестов
+нужен Chrome (нестандартный путь можно задать через `CHROME_PATH`).
 
 ## Создание сотрудника
 

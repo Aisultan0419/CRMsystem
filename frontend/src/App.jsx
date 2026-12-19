@@ -2,7 +2,7 @@ import PasswordRecovery from './PasswordRecovery'
 import { useEffect, useRef, useState } from 'react'
 import ClientTracking from './ClientTracking'
 import PublicRequest from './PublicRequest.jsx'
-import { login } from './api/auth'
+import { login, SessionVerificationError } from './api/auth'
 import { ApiError, apiConfigurationError } from './api/client'
 
 import Employees from './Employees'
@@ -70,7 +70,7 @@ function Login() {
       setPassword('')
       window.location.replace('/staff/requests')
     } catch (error) {
-      setError(error instanceof ApiError
+      setError(error instanceof SessionVerificationError ? error.message : error instanceof ApiError
         ? error.status === 401
           ? 'Неверный email или пароль. Проверьте данные и попробуйте ещё раз.'
           : error.status === 403

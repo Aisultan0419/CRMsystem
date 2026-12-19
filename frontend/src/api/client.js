@@ -1,9 +1,10 @@
-const configuredUrl = import.meta.env.VITE_API_URL?.trim()
+// Production defaults to same-origin /api/*; development keeps the Vite proxy.
+const configuredUrl = import.meta.env.VITE_API_URL?.trim() || ''
 
-export const apiConfigurationError = !configuredUrl
-  ? 'Не задана VITE_API_URL. Укажите базовый URL API в настройках frontend и перезапустите приложение.'
-  : !/^https?:\/\//i.test(configuredUrl) || !isValidUrl(configuredUrl)
-    ? 'Некорректная VITE_API_URL. Укажите полный HTTP(S) URL сервера API без query-параметров и фрагмента.'
+export const apiConfigurationError = import.meta.env.DEV && !configuredUrl
+  ? 'Для локальной разработки задайте VITE_API_URL — полный URL backend для Vite proxy.'
+  : configuredUrl && (!/^https?:\/\//i.test(configuredUrl) || !isValidUrl(configuredUrl))
+    ? 'Некорректная VITE_API_URL. Укажите полный HTTP(S) URL сервера API без query-параметров и фрагмента; для same-origin production оставьте значение пустым.'
     : null
 
 function isValidUrl(value) {
