@@ -1,7 +1,7 @@
 import PasswordRecovery from './PasswordRecovery'
 import { useEffect, useRef, useState } from 'react'
 import ClientTracking from './ClientTracking'
-import PublicRequest from './PublicRequest.jsx'
+import ClientNewRequest from './ClientNewRequest.jsx'
 import { login, SessionVerificationError } from './api/auth'
 import { ApiError, apiConfigurationError } from './api/client'
 
@@ -21,13 +21,14 @@ export default function App() {
   const pathname = window.location.pathname
   const path = pathname.replace(/^\/(?:staff|client)(?=\/|$)/, '').replace(/\/$/, '')
   if (pathname === '/staff/') return <PwaStart />
-  if (pathname === '/client/') return <MyRequests />
+  if (pathname === '/client/') return <ClientNewRequest />
   const tracking = path.match(/^\/services\/([\da-f-]+)\/requests\/([\da-f-]+)$/i)
   const request = path.match(/^\/services\/([^/]+)\/request$/i)
   if (pathname.startsWith('/client/')) {
     if (tracking) return <ClientTracking companyId={tracking[1]} requestId={tracking[2]} />
-    if (request) return <PublicRequest companyId={request[1]} />
-    return <MyRequests />
+    if (request) return <ClientNewRequest companyId={request[1]} />
+    if (path === '/my-requests') return <MyRequests />
+    return <ClientNewRequest />
   }
   if (path === '/forgot-password') return <PasswordRecovery />
   const requestDetails = path.match(/^\/requests\/([\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})$/i)

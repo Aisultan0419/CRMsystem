@@ -26,6 +26,13 @@
   font-weight: 700;
 }
 .client-main { padding-block: var(--xxl) 48px; }
+.client-app-navigation, .client-app-navigation nav, .client-service-choice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--md); }
+.client-app-navigation { justify-content: space-between; margin-bottom: var(--lg); }
+.client-app-navigation nav a { display: inline-flex; align-items: center; min-height: 44px; padding: var(--sm) var(--md); border-radius: var(--radius); color: var(--secondary); }
+.client-app-navigation nav a[aria-current="page"] { color: var(--ink); background: var(--canvas); font-weight: 600; }
+.client-app-navigation .pwa-install { max-width: 360px; }
+.client-service-choice { justify-content: space-between; margin-bottom: var(--lg); padding-bottom: var(--md); border-bottom: 1px solid var(--line); }
+.client-primary-link { display: inline-flex; align-items: center; min-height: 44px; padding: var(--sm) var(--md); margin-top: var(--md); background: var(--amber); color: var(--graphite); border-radius: var(--radius); font-weight: 600; }
 .client-heading { margin-bottom: 28px; }
 .client-heading h1 { font-size: clamp(1.625rem, 3vw, 2rem); }
 .client-heading p { margin-top: 6px; color: var(--muted); font-size: .9375rem; }

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { ClientSite } from './ClientSite'
-import { InstallApp } from './Pwa'
 import RequestStatus from './RequestStatus'
 import { apiRequest } from './api/client'
 import { parseTrackingLink, removeRequest, savedRequests, saveRequest, storageKey, trackingPath } from './savedRequests'
@@ -77,16 +76,18 @@ export default function MyRequests() {
     try { removeRequest(item); sync(); setNotice('Заявка убрана с устройства.') }
     catch { setNotice('Не удалось убрать заявку.') }
   }
-  return <ClientSite company="Boxlane" title="Мои заявки" description="Здесь хранятся ссылки на заявки, открытые на этом устройстве.">
+  return <ClientSite title="Мои заявки" description="Здесь хранятся ссылки на заявки, открытые на этом устройстве.">
     <div className="client-layout">
       <article className="client-record">
         {storageError ? <section role="alert">Хранилище устройства недоступно.</section>
           : items === null ? <section role="status">Загружаем список…</section>
           : items.length ? items.map(item => <SavedRow key={item.companyId + item.requestId} item={item} onRemove={remove} />)
-          : <section><h2>Пока нет сохранённых заявок</h2><p>Добавьте заявку по ссылке, полученной после записи.</p></section>}
+          : <section><h2>Пока нет сохранённых заявок</h2><p>Создайте новую заявку в выбранный автосервис.</p>
+            <a className="client-primary-link" href="/client/">Создать заявку</a></section>}
       </article>
       <aside className="client-sidebar"><section>
-        <h2>Добавить заявку</h2>
+        <h2>Добавить по секретной ссылке</h2>
+        <p>Если заявка создана в Safari или на другом устройстве, её можно добавить вручную.</p>
         <form className="client-form" onSubmit={add}>
           <label>Секретная ссылка<input type="password" autoComplete="off" required value={link} disabled={busy}
             onChange={event => setLink(event.target.value)} /></label>
@@ -94,7 +95,7 @@ export default function MyRequests() {
         </form>
         <p role="status">{notice}</p>
         <p>На iPhone у Safari и установленного приложения могут быть отдельные списки. Скопируйте ссылку из Safari и вставьте её здесь.</p>
-      </section><section><InstallApp /></section></aside>
+      </section></aside>
     </div>
   </ClientSite>
 }

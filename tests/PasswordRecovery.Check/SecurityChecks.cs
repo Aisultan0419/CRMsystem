@@ -68,7 +68,7 @@ internal static class SecurityChecks
             db.AddRange(company, other, owner, manager, technician, branch, request);
             await db.SaveChangesAsync(); db.ChangeTracker.Clear();
 
-            var assembly = Path.GetFullPath("CRMsystem/bin/Debug/net10.0/CRMsystem.dll");
+            var assembly = Path.Combine(AppContext.BaseDirectory, "CRMsystem.dll");
             if (withoutNative) {
                 var source = Path.GetDirectoryName(assembly)!;
                 var copy = Path.GetFullPath(".tmp/security-hardening/no-native-" + Guid.NewGuid().ToString("N"));
@@ -181,6 +181,17 @@ internal static class SecurityChecks
             var techCookie = await Login(technician.Email);
             var clientLinkSecrets = await ClientLinkChecks.Run(db, http, company.Id, other.Id, branch.Id,
                 ownerCookie, managerCookie, techCookie);
+            using (var manifest = await Send(HttpMethod.Get, $"/api/public/services/{company.Id}/client.webmanifest", csrf: false)) {
+                Check(manifest.IsSuccessStatusCode && manifest.Content.Headers.ContentType?.MediaType == "application/manifest+json"
+                    && manifest.Headers.CacheControl?.NoStore == true, "public install manifest available without authentication or caching");
+                using var json = JsonDocument.Parse(await manifest.Content.ReadAsStringAsync());
+                Check(json.RootElement.GetProperty("id").GetString() == "http://127.0.0.1:55443/client/"
+                    && json.RootElement.GetProperty("scope").GetString() == "http://127.0.0.1:55443/client/"
+                    && json.RootElement.GetProperty("start_url").GetString() == $"http://127.0.0.1:55443/client/?service={company.Id}",
+                    "install context uses only public company ID and keeps client PWA identity");
+            }
+            using (var missing = await Send(HttpMethod.Get, $"/api/public/services/{Guid.NewGuid()}/client.webmanifest", csrf: false))
+                Check(missing.StatusCode == HttpStatusCode.NotFound, "unknown service has no install manifest");
             using (var csrf = await Send(HttpMethod.Post, $"/api/requests/{request.Id}/review", cookie: ownerCookie, csrf: false))
                 Check(csrf.StatusCode == HttpStatusCode.Forbidden, "bodyless action CSRF rejected");
             using (var legacyAction = await Send(HttpMethod.Post, $"/api/requests/{request.Id}/review", cookie: ownerCookie,

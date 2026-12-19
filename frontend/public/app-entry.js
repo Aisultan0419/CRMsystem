@@ -16,10 +16,13 @@
 
   const staff = path.startsWith('/staff/')
   const name = staff ? 'Boxlane · Сотрудники' : 'Boxlane · Клиент'
-  const manifest = document.createElement('link')
-  manifest.rel = 'manifest'
-  manifest.href = staff ? '/staff.webmanifest' : '/client.webmanifest'
-  document.head.appendChild(manifest)
+  // ClientSite attaches its manifest after validating the public service context.
+  if (staff) {
+    const manifest = document.createElement('link')
+    manifest.rel = 'manifest'
+    manifest.href = '/staff.webmanifest'
+    document.head.appendChild(manifest)
+  }
   document.querySelector('meta[name="apple-mobile-web-app-title"]').content = name
   document.title = name
 })()

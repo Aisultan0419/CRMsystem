@@ -33,7 +33,7 @@ window.addEventListener('appinstalled', () => {
   window.dispatchEvent(new Event('boxlane-install'))
 })
 
-export function InstallApp() {
+export function InstallApp({ clientServiceName } = {}) {
   const appName = location.pathname.startsWith('/staff/') ? 'Boxlane · Сотрудники' : 'Boxlane · Клиент'
   const [prompt, setPrompt] = useState(pendingInstall)
   const [instructions, setInstructions] = useState(false)
@@ -59,6 +59,10 @@ export function InstallApp() {
     aria-label={'Установить ' + appName} title={'Установить ' + appName}
     aria-expanded={!prompt ? instructions : undefined}><Icon name="download" /><span>Установить {appName}</span></button>
     {instructions && <p role="status">В Safari откройте меню «Поделиться», выберите «На экран Домой» и нажмите «Добавить».</p>}
+    {instructions && !location.pathname.startsWith('/staff/') && <p>
+      {clientServiceName ? <>После установки откроется новая заявка в «{clientServiceName}».</> : 'После установки вставьте публичную ссылку автосервиса.'}
+      {' '}Если автосервис не определился, вставьте его публичную ссылку в приложении. Сохранённые заявки из Safari автоматически не переносятся.
+    </p>}
   </div>
 }
 

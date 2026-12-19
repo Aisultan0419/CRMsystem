@@ -1,5 +1,6 @@
 // Production defaults to same-origin /api/*; development keeps the Vite proxy.
 const configuredUrl = import.meta.env.VITE_API_URL?.trim() || ''
+export const apiBaseUrl = import.meta.env.DEV ? '/__crm_api' : configuredUrl.replace(/\/+$/, '')
 
 export const apiConfigurationError = import.meta.env.DEV && !configuredUrl
   ? 'Для локальной разработки задайте VITE_API_URL — полный URL backend для Vite proxy.'
@@ -27,8 +28,7 @@ export class ApiError extends Error {
 export async function apiRequest(path, { redirectOnUnauthorized = true, ...options } = {}) {
   if (apiConfigurationError) throw new Error(apiConfigurationError)
 
-  const baseUrl = import.meta.env.DEV ? '/__crm_api' : configuredUrl.replace(/\/+$/, '')
-  const response = await fetch(`${baseUrl}${path}`, {
+  const response = await fetch(`${apiBaseUrl}${path}`, {
     ...options,
     credentials: path.startsWith('/api/public/') ? 'omit' : 'include',
     headers: {

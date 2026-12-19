@@ -3,6 +3,7 @@ import { apiRequest } from './api/client'
 import { ClientSite, BranchContact } from './ClientSite'
 import { Icon } from './Ui'
 import { saveRequest } from './savedRequests'
+import { loadService, rememberService } from './clientService'
 
 const contactFields = [
   { name: 'customerName', label: 'Ваше имя', maxLength: 200, autoComplete: 'name' },
@@ -14,7 +15,7 @@ const vehicleFields = [
 ]
 const requiredFields = [...contactFields.map(field => field.name), ...vehicleFields.map(field => field.name), 'description']
 
-export default function PublicRequest({ companyId }) {
+export default function PublicRequest({ companyId, onChangeService }) {
   const url = '/api/public/services/' + encodeURIComponent(companyId)
   const [service, setService] = useState(null)
   const [photos, setPhotos] = useState([])
@@ -24,14 +25,22 @@ export default function PublicRequest({ companyId }) {
   const form = useRef(null)
   const submitted = useRef(false)
   const [branchId, setBranchId] = useState('')
+  const [storageFailed, setStorageFailed] = useState(false)
+  const [revision, setRevision] = useState(0)
+  const [linkNotice, setLinkNotice] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
-    apiRequest(url, { signal: controller.signal }).then(setService).catch(e => {
+    setErrors({})
+    loadService(companyId, controller.signal).then(result => {
+      if (controller.signal.aborted) return
+      setService(result)
+      setStorageFailed(!rememberService(companyId))
+    }).catch(e => {
       if (!controller.signal.aborted) setErrors({ form: e.status === 404 ? 'Автосервис не найден.' : 'Не удалось загрузить форму.' })
     })
     return () => controller.abort()
-  }, [url])
+  }, [companyId, revision])
 
   useEffect(() => {
     if (!busy && submitted.current) {
@@ -95,12 +104,26 @@ export default function PublicRequest({ companyId }) {
   )
   const branch = service?.branches.find(b => b.id === branchId)
   return (
-    <ClientSite company={service?.name} title="Запись в автосервис"
+    <ClientSite company={service?.name} title="Новая заявка" manifestReady={!!service}
+      serviceContext={service ? { id: companyId, name: service.name } : null}
       description="Выберите филиал и опишите проблему с автомобилем.">
+      <div className="client-service-choice">
+        <p>{service ? <>Автосервис: <strong>{service.name}</strong></> : 'Проверяем выбранный автосервис'}</p>
+        <div className="actions">
+          {service && <button type="button" className="quiet" onClick={async () => {
+            const link = location.origin + '/client/services/' + companyId + '/request'
+            try { await navigator.clipboard.writeText(link); setLinkNotice('Публичная ссылка скопирована') }
+            catch { setLinkNotice('Откройте публичную ссылку ниже и скопируйте адрес из строки браузера.') }
+          }}>Скопировать ссылку автосервиса</button>}
+          <button type="button" className="quiet" disabled={busy} onClick={onChangeService}>Сменить автосервис</button>
+        </div>
+      </div>
+      {linkNotice && <p role="status">{linkNotice}{' '}<a href={'/client/services/' + companyId + '/request'}>Публичная ссылка автосервиса</a></p>}
+      {storageFailed && <p role="status" className="client-error">Не удалось запомнить автосервис на устройстве. При следующем запуске может потребоваться его публичная ссылка.</p>}
       <div className="client-layout">
         <div className="client-intake">
-          {!service ? error('form') || <p role="status">Загружаем филиалы…</p>
-            : !service.branches.length ? <p>Сейчас нет филиалов, принимающих заявки.</p>
+          {!service ? errors.form ? <div>{error('form')}<button className="secondary" onClick={() => setRevision(n => n + 1)}>Повторить</button></div> : <p role="status">Загружаем филиалы…</p>
+            : !service.branches.length ? <div><p>Сейчас нет филиалов, принимающих заявки.</p><button className="secondary" onClick={() => setRevision(n => n + 1)}>Повторить</button></div>
             : <form className="client-form" ref={form} onSubmit={submit} noValidate>
               <fieldset className="client-form-body" disabled={busy}>
                 <div className="client-branch-field">

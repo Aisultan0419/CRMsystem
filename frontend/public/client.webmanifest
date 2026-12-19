@@ -3,7 +3,7 @@
   "name": "Boxlane · Клиент",
   "short_name": "Boxlane Клиент",
   "lang": "ru",
-  "start_url": "/client/my-requests",
+  "start_url": "/client/",
   "scope": "/client/",
   "display": "standalone",
   "background_color": "#ffffff",

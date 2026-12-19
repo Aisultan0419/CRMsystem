@@ -8,6 +8,8 @@ import assert from 'node:assert/strict'
 const company = '12345678-1234-1234-1234-123456789abc'
 const request = '23456789-1234-1234-1234-123456789abc'
 const branch = '34567890-1234-1234-1234-123456789abc'
+const otherCompany = '45678901-1234-1234-1234-123456789abc'
+const secondRequest = '56789012-1234-1234-1234-123456789abc'
 const token = 'A'.repeat(43)
 const legacyLink = `/services/${company}/requests/${request}#token=${token}`
 const trackingLink = '/client' + legacyLink
@@ -21,7 +23,19 @@ for (const manifest of manifests) {
 let offline = false
 const server = http.createServer((req, res) => {
   if (offline) { req.socket.destroy(); return }
-  const name = path.join('frontend/dist', new URL(req.url, 'http://localhost').pathname)
+  const pathname = new URL(req.url, 'http://localhost').pathname
+  const contextualManifest = pathname.match(/^\/api\/public\/services\/([^/]+)\/client.webmanifest$/)
+  if (contextualManifest) {
+    res.setHeader('Content-Type', 'application/manifest+json')
+    res.setHeader('Cache-Control', 'no-store')
+    if (![company, otherCompany].includes(contextualManifest[1])) { res.writeHead(404).end('{}'); return }
+    const origin = 'http://' + req.headers.host
+    res.end(JSON.stringify({ ...manifests[1], id: origin + '/client/', scope: origin + '/client/',
+      start_url: origin + '/client/?service=' + contextualManifest[1],
+      icons: manifests[1].icons.map(icon => ({ ...icon, src: origin + icon.src })) }))
+    return
+  }
+  const name = path.join('frontend/dist', pathname)
   const file = fs.existsSync(name) && fs.statSync(name).isFile() ? name : 'frontend/dist/index.html'
   res.setHeader('Content-Type', ({ '.js': 'application/javascript', '.html': 'text/html', '.css': 'text/css',
     '.webmanifest': 'application/manifest+json', '.png': 'image/png' })[path.extname(file)] || 'application/octet-stream')
@@ -75,11 +89,23 @@ try {
     else await wait(`location.href === ${JSON.stringify(origin + url)} && document.readyState === 'complete'`)
   }
   async function manifest(app) {
-    await wait(`document.querySelector('link[rel=manifest]')?.getAttribute('href') === '/${app}.webmanifest'`)
+    await wait(`!!document.querySelector('link[rel=manifest]')?.href`)
+    const href = await ev(`document.querySelector('link[rel=manifest]').href`)
     const result = await send('Page.getAppManifest')
-    assert.equal(result.url, origin + '/' + app + '.webmanifest')
+    assert.equal(result.url, href)
     assert.deepEqual(result.errors, [])
-    assert.deepEqual(JSON.parse(result.data), manifests[app === 'staff' ? 0 : 1])
+    const data = JSON.parse(result.data)
+    if (app === 'staff' || href === origin + '/client.webmanifest') {
+      assert.equal(href, origin + '/' + app + '.webmanifest')
+      assert.deepEqual(data, manifests[app === 'staff' ? 0 : 1])
+    } else {
+      assert.equal(data.id, origin + '/client/')
+      assert.equal(data.scope, origin + '/client/')
+      const id = new URL(href).pathname.split('/')[4]
+      assert.equal(data.start_url, origin + '/client/?service=' + id)
+      assert(!data.start_url.includes('token') && !data.start_url.includes('#'))
+    }
+    return data
   }
   const noStaffLinks = `![...document.querySelectorAll('a')].some(a => a.pathname.startsWith('/staff/') || a.textContent.includes('для сотрудников'))`
   const noClientLinks = `![...document.querySelectorAll('a')].some(a => a.pathname.startsWith('/client/'))`
@@ -115,12 +141,20 @@ try {
           data = {token:'${'B'.repeat(42)}A',version:'renewed'};
         }
       }
-      else if (p === '/api/public/services/${company}') data = {name:'Компания',branches:[{id:'${branch}',name:'Филиал',address:'Адрес'}],maxPhotos:2,maxPhotoBytes:1000000};
-      else if (p === '/api/public/services/${company}/requests') data = {id:'${request}',token:'${token}'};
-      else if (p === '/api/public/services/${company}/requests/${request}') {
+      else if (p === '/api/public/services/${company}' || p === '/api/public/services/${otherCompany}') {
+        status = sessionStorage.serviceMissing ? 404 : sessionStorage.serviceOffline ? 503 : 200;
+        data = {name:p.includes('${otherCompany}')?'Другой автосервис':'Компания',branches:sessionStorage.noBranches?[]:[{id:'${branch}',name:'Филиал',address:'Адрес'}],maxPhotos:2,maxPhotoBytes:1000000};
+      }
+      else if (p === '/api/public/services/${company}/requests' || p === '/api/public/services/${otherCompany}/requests') {
+        const created = JSON.parse(sessionStorage.createdRequests || '[]');
+        created.push({path:p,branchId:options.body.get('branchId'),photos:options.body.getAll('photos').length});
+        sessionStorage.createdRequests = JSON.stringify(created);
+        data = {id:sessionStorage.nextRequest || '${request}',token:'${token}'};
+      }
+      else if (p.startsWith('/api/public/services/') && p.includes('/requests/')) {
         if (options.headers?.Authorization !== 'Bearer ${token}') status = 401;
         if (sessionStorage.revoked) status = 404;
-        data = {company:'Компания',branch:{id:'${branch}',name:'Филиал',address:'Адрес'},number:42,vehicleMake:'Test',vehicleModel:'Car',status:1,history:[],photos:[],employees:[],photosExpireAt:new Date(Date.now()+1800000),createdAt:new Date()};
+        data = {company:p.includes('${otherCompany}')?'Другой автосервис':'Компания',branch:{id:'${branch}',name:'Филиал',address:'Адрес'},number:p.includes('${secondRequest}')?43:42,vehicleMake:'Test',vehicleModel:'Car',status:1,history:[],photos:[],employees:[],photosExpireAt:new Date(Date.now()+1800000),createdAt:new Date()};
       } else data = {};
       return new Response(JSON.stringify(data), {status,headers:{'content-type':'application/json'}});
     }` })
@@ -136,7 +170,7 @@ try {
   await goto('/client/my-requests', emptyList)
   await manifest('client')
   assert(await ev(noStaffLinks))
-  await goto('/client/requests', emptyList)
+  await goto('/client/requests', `document.body.innerText.includes('Добавьте автосервис')`)
   assert(await ev(noStaffLinks), 'client scope never renders staff UI')
   await goto('/staff/services/' + company + '/request', `!!document.querySelector('#email')`)
   assert(await ev(noClientLinks), 'staff scope never renders client UI')
@@ -257,6 +291,104 @@ try {
   }
   offline = false
   await goto('/client/my-requests', `document.body.innerText.includes('Заявка № 42')`)
+  // New client journey: install context must survive an entirely empty PWA storage.
+  await ev(`localStorage.clear(); delete sessionStorage.createdRequests; delete sessionStorage.nextRequest`)
+  await goto('/client/', `document.body.innerText.includes('Добавьте автосервис')`)
+  assert.equal(await ev(`!!document.querySelector('form [name=branchId]')`), false, 'no arbitrary company selected')
+  await manifest('client')
+  await goto('/client/my-requests', emptyList)
+  assert(await ev(`!!document.querySelector('a.client-primary-link[href="/client/"]')`), 'empty state offers creation')
+  await goto('/services/' + company + '/request', `!!document.querySelector('[name=branchId]')`)
+  assert.equal(await ev(`localStorage.getItem('boxlane.clientService.v1')`), company, 'validated public service remembered')
+  assert(await ev(`document.querySelector('.client-service-choice').textContent.includes('Компания')`))
+  const installation = await manifest('client')
+  assert.equal(installation.start_url, origin + '/client/?service=' + company)
+  await ev(`localStorage.clear(); sessionStorage.standalone = '1'`)
+  await goto(new URL(installation.start_url).pathname + new URL(installation.start_url).search, `!!document.querySelector('[name=branchId]')`)
+  assert.equal(await ev(`localStorage.getItem('boxlane.clientService.v1')`), company, 'first standalone launch restores public ID from manifest')
+  assert.equal(await ev(`!!document.querySelector('.pwa-install')`), false, 'standalone does not offer installation')
+  await goto('/client/', `!!document.querySelector('[name=branchId]')`)
+  // A choice made in another tab cannot retarget an already opened form or its photo upload.
+  await ev(`localStorage.setItem('boxlane.clientService.v1', '${otherCompany}')`)
+  assert(await ev(`document.querySelector('.client-service-choice').textContent.includes('Компания')`))
+  await ev(`localStorage.setItem('boxlane.clientService.v1', '${company}')`)
+  async function createRequest(id, withPhoto) {
+    await ev(`sessionStorage.nextRequest = '${id}'`)
+    await ev(`for (const el of document.querySelectorAll('form [name]')) {
+      el.value = el.tagName === 'SELECT' ? '${branch}' : 'test';
+      if (el.tagName === 'SELECT') el.dispatchEvent(new Event('change', {bubbles:true}));
+    }`)
+    if (withPhoto) await ev(`(() => {const transfer = new DataTransfer(); transfer.items.add(new File(['test-image'], 'test.png', {type:'image/png'})); const input = document.querySelector('#client-photos'); input.files = transfer.files; input.dispatchEvent(new Event('change',{bubbles:true}));})()`)
+    if (withPhoto) await wait(`document.body.innerText.includes('test.png')`)
+    await ev(`document.querySelector('form').requestSubmit(); document.querySelector('form').requestSubmit()`)
+    await wait(`location.pathname.endsWith('/requests/${id}') && !!document.querySelector('.client-record')`)
+  }
+  await createRequest(request, true)
+  assert.equal(await ev(`JSON.parse(localStorage.getItem('boxlane.customerRequests.v1')).length`), 1)
+  await goto('/client/', `!!document.querySelector('[name=branchId]')`)
+  await createRequest(secondRequest, false)
+  await goto('/client/my-requests', `document.body.innerText.includes('Заявка № 43') && document.body.innerText.includes('Заявка № 42')`)
+  assert.equal(await ev(`JSON.parse(localStorage.getItem('boxlane.customerRequests.v1')).length`), 2)
+  const created = await ev(`JSON.parse(sessionStorage.createdRequests)`)
+  assert.equal(created.length, 2, 'two creations, duplicate clicks blocked')
+  assert(created.every(item => item.path === '/api/public/services/' + company + '/requests' && item.branchId === branch))
+  assert.equal(created[0].photos, 1, 'existing photo upload retained')
+  await goto('/client/', `!!document.querySelector('[name=branchId]')`)
+  await ev(`[...document.querySelectorAll('button')].find(b => b.textContent === 'Сменить автосервис').click()`)
+  await wait(`document.body.innerText.includes('Ранее сохранённые заявки останутся')`)
+  await ev(`(() => {const input = document.querySelector('input[type=url]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input, '${origin}/services/${otherCompany}/request'); input.dispatchEvent(new Event('input',{bubbles:true}));})()`)
+  await ev(`document.querySelector('form').requestSubmit()`)
+  await wait(`location.pathname === '/client/services/${otherCompany}/request' && !!document.querySelector('[name=branchId]')`)
+  assert.equal(await ev(`localStorage.getItem('boxlane.clientService.v1')`), otherCompany)
+  assert.equal(await ev(`JSON.parse(localStorage.getItem('boxlane.customerRequests.v1')).length`), 2, 'changing company preserves old requests')
+  await goto('/client/?service=' + company, `document.querySelector('.client-service-choice')?.textContent.includes('Другой автосервис')`)
+  assert.equal(await ev(`localStorage.getItem('boxlane.clientService.v1')`), otherCompany, 'old install URL cannot undo a later choice')
+  await ev(`sessionStorage.serviceMissing = '1'`)
+  await goto('/client/', `document.body.innerText.includes('Автосервис не найден')`)
+  assert.equal(await ev(`!!document.querySelector('form')`), false, 'missing saved company does not fall back to another')
+  await ev(`delete sessionStorage.serviceMissing; sessionStorage.serviceOffline = '1'`)
+  await goto('/client/', `document.body.innerText.includes('Не удалось загрузить форму')`)
+  await ev(`delete sessionStorage.serviceOffline; sessionStorage.noBranches = '1'`)
+  await goto('/client/', `document.body.innerText.includes('Сейчас нет филиалов')`)
+  assert.equal(await ev(`!!document.querySelector('form')`), false)
+  await ev(`delete sessionStorage.noBranches`)
+  await goto('/client/', `!!document.querySelector('[name=branchId]')`)
+  for (const width of [390, 1440]) {
+    await send('Emulation.setDeviceMetricsOverride', {width,height:900,deviceScaleFactor:1,mobile:width===390})
+    assert(await ev(`document.documentElement.scrollWidth <= innerWidth`), 'new request layout ' + width)
+    const shot = await send('Page.captureScreenshot', {format:'png'})
+    fs.mkdirSync('.tmp/client-pwa-shots', {recursive:true})
+    fs.writeFileSync('.tmp/client-pwa-shots/' + width + '.png', Buffer.from(shot.data, 'base64'))
+  }
+  await goto(trackingLink, `document.body.innerText.includes('Заявка № 42')`)
+  assert.equal(await ev(`localStorage.getItem('boxlane.clientService.v1')`), otherCompany, 'secret link opens its request without switching service')
+  for (const [userAgent, ios] of [
+    ['Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36', false],
+    ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1', true],
+  ]) {
+    await send('Network.setUserAgentOverride', {userAgent})
+    await send('Emulation.setDeviceMetricsOverride', {width:390,height:844,deviceScaleFactor:1,mobile:true})
+    await ev(`localStorage.removeItem('boxlane.clientService.v1'); delete sessionStorage.standalone`)
+    await goto('/client/services/' + company + '/request', `!!document.querySelector('[name=branchId]')`)
+    const installedManifest = await manifest('client')
+    if (ios) {
+      await ev(`document.querySelector('.pwa-install button').click()`)
+      await wait(`document.body.innerText.includes('После установки откроется новая заявка в «Компания»')`)
+    }
+    await ev(`localStorage.removeItem('boxlane.clientService.v1'); sessionStorage.standalone = '1'`)
+    const start = new URL(installedManifest.start_url)
+    await goto(start.pathname + start.search, `!!document.querySelector('[name=branchId]')`)
+    assert.equal(await ev(`localStorage.getItem('boxlane.clientService.v1')`), company)
+    assert(await ev(`document.documentElement.scrollWidth <= innerWidth`))
+  }
+  const deniedStorage = await send('Page.addScriptToEvaluateOnNewDocument', {source:`Object.defineProperty(window, 'localStorage', {value:{getItem(){throw Error('denied')},setItem(){throw Error('denied')}}});`})
+  await goto('/client/?service=' + company, `document.body.innerText.includes('Не удалось запомнить автосервис') && !!document.querySelector('[name=branchId]')`)
+  await goto('/client/', `document.body.innerText.includes('Добавьте автосервис')`)
+  await send('Page.removeScriptToEvaluateOnNewDocument', {identifier:deniedStorage.identifier})
+  await goto('/staff/login', `!!document.querySelector('#email')`)
+  await manifest('staff')
+  assert(await ev(noClientLinks))
+  console.log('PASS client public service validation; manifest bootstrap with isolated storage; restored launch; multiple creations/photos/autosave; explicit company switch; unavailable company; client/staff isolation')
   console.log('PASS distinct valid manifests; staff session/401/failure; client isolation; legacy URLs/fragments/filters; saved links/import/creation/company/branch; Android/iOS/desktop emulation; install prompt/iOS instructions; shared SW/offline/recovery')
 } finally {
   ws?.close()
