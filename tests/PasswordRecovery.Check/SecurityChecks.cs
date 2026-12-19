@@ -179,6 +179,8 @@ internal static class SecurityChecks
             var ownerCookie = await Login(owner.Email);
             var managerCookie = await Login(manager.Email);
             var techCookie = await Login(technician.Email);
+            var clientLinkSecrets = await ClientLinkChecks.Run(db, http, company.Id, other.Id, branch.Id,
+                ownerCookie, managerCookie, techCookie);
             using (var csrf = await Send(HttpMethod.Post, $"/api/requests/{request.Id}/review", cookie: ownerCookie, csrf: false))
                 Check(csrf.StatusCode == HttpStatusCode.Forbidden, "bodyless action CSRF rejected");
             using (var legacyAction = await Send(HttpMethod.Post, $"/api/requests/{request.Id}/review", cookie: ownerCookie,
@@ -285,6 +287,11 @@ internal static class SecurityChecks
             using (var response = await Send(HttpMethod.Get, "/api/profile", cookie: ownerCookie))
                 Check(response.Headers.CacheControl?.NoStore == true && response.Headers.GetValues("X-Frame-Options").Single() == "DENY",
                     "API responses have no-store and frame protection");
+            server.Kill(entireProcessTree: true);
+            await server.WaitForExitAsync();
+            var logs = await stdout + await stderr;
+            Check(!clientLinkSecrets.Any(secretValue => logs.Contains(secretValue, StringComparison.Ordinal)),
+                "client link secrets never appear in API logs");
         }
         finally
         {

@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using Microsoft.AspNetCore.WebUtilities;
 using System.ComponentModel.DataAnnotations;
 using CRMsystem.ExternalServices;
 using CRMsystem.Models;
@@ -41,10 +39,10 @@ public sealed class PublicRequestService(PublicRequestRepository repository, Req
         foreach (var photo in form.Photos)
             formats.Add(await ImageValidation.ReadAsync(photo, limits.MaxPhotoBytes, "photos", ct));
 
-        var secret = RandomNumberGenerator.GetBytes(32);
+        var secret = ClientTrackingService.GenerateToken();
         var request = new ServiceRequest
         {
-            ClientTokenHash = SHA256.HashData(secret),
+            ClientTokenHash = secret.Hash,
             Id = Guid.NewGuid(), CompanyId = company, BranchId = form.BranchId,
             CustomerName = form.CustomerName.Trim(), CustomerPhone = form.CustomerPhone.Trim(),
             VehicleMake = form.VehicleMake.Trim(), VehicleModel = form.VehicleModel.Trim(),
@@ -72,7 +70,7 @@ public sealed class PublicRequestService(PublicRequestRepository repository, Req
                     await storage.PutAsync(media[i].ObjectKey, formats[i].ContentType, stream, ct);
                 }
             }, ct);
-            return new(request.Id, request.Number, WebEncoders.Base64UrlEncode(secret));
+            return new(request.Id, request.Number, secret.Token);
         }
         catch
         {

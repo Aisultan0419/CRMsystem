@@ -13,7 +13,7 @@ function readRequest({ companyId, requestId, token }, signal) {
 }
 
 function failure(error) {
-  if ([401, 403, 404, 410].includes(error.status)) return 'Заявка недоступна. Возможно, ссылка неверна или срок её действия истёк.'
+  if ([401, 403, 404, 410].includes(error.status)) return 'Заявка недоступна. Возможно, ссылка неверна или перевыпущена. Попросите у автосервиса новую ссылку.'
   return navigator.onLine ? 'Не удалось получить данные. Попробуйте ещё раз.' : 'Нет интернета. Проверьте соединение.'
 }
 

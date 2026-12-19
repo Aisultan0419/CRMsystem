@@ -3,10 +3,13 @@ import { getRequest, getWorkflow, changeRequest, requestDate, requestError } fro
 import RequestWorkflow from './RequestWorkflow'
 import RequestStatus from './RequestStatus'
 import RequestPhotoGallery from './RequestPhotoGallery'
+import RequestClientLink from './RequestClientLink'
+import { useManagement } from './ManagementLayout'
 import { Avatar, Icon, RefreshButton } from './Ui'
 import './requests.css'
 
 export default function RequestDetails({ requestId }) {
+  const { companyId, role } = useManagement()
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [revision, setRevision] = useState(0)
@@ -55,6 +58,9 @@ export default function RequestDetails({ requestId }) {
         <div className="actions">
           <RefreshButton onClick={() => window.location.reload()} title="Обновить страницу заявки" />
           {historyButton}
+          {['Owner', 'Manager'].includes(role) && <RequestClientLink key={data.id} request={data} companyId={companyId}
+            onReissued={version => setData(current => current && current.id === requestId
+              ? { ...current, clientLinkVersion: version } : current)} />}
         </div>
       </header>
       <div className="request-sheet">

@@ -38,4 +38,12 @@ public sealed class RequestRepository(CRMsystemDbContext db)
             .Include(r => r.Branch)
             .Include(r => r.Media.Where(m => m.CompanyId == companyId).OrderBy(m => m.Id))
             .SingleOrDefaultAsync(ct);
+
+    // PostgreSQL locks and rechecks this predicate after any competing update, including client replies.
+    // Updating only the hash avoids changing request data, status, assignments or history.
+    public async Task<bool> ReplaceClientTokenAsync(Guid companyId, Guid id, Guid branchId,
+        byte[]? previousHash, byte[] newHash, CancellationToken ct) =>
+        await db.ServiceRequests.Where(r => r.CompanyId == companyId && r.Id == id
+                && r.BranchId == branchId && r.ClientTokenHash == previousHash)
+            .ExecuteUpdateAsync(update => update.SetProperty(r => r.ClientTokenHash, newHash), ct) == 1;
 }

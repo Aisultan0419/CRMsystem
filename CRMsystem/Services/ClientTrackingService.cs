@@ -15,6 +15,15 @@ public sealed record ClientRequestView(string Company, BranchOption Branch, long
 
 public sealed class ClientTrackingService(ClientTrackingRepository repository, RequestWorkflowService workflow, RequestPhotoStorage storage)
 {
+    public static (string Token, byte[] Hash) GenerateToken()
+    {
+        var secret = RandomNumberGenerator.GetBytes(32);
+        return (WebEncoders.Base64UrlEncode(secret), SHA256.HashData(secret));
+    }
+
+    // Public concurrency stamp, not a credential. Never expose the stored token hash.
+    public static string LinkVersion(byte[]? hash) => WebEncoders.Base64UrlEncode(SHA256.HashData(hash ?? []));
+
     public static byte[]? TokenHash(string authorization)
     {
         if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)) return null;

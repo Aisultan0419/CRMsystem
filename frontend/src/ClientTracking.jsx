@@ -80,7 +80,7 @@ export default function ClientTracking({ companyId, requestId }) {
     if (!valid) return
     const controller = new AbortController()
     let timer
-    apiRequest(url, { headers: { Authorization: 'Bearer ' + token }, signal: controller.signal })
+    apiRequest(url, { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store', signal: controller.signal })
       .then(result => {
         if (controller.signal.aborted) return
         if (saved.current !== token) {
@@ -92,7 +92,10 @@ export default function ClientTracking({ companyId, requestId }) {
         setError('')
         timer = setTimeout(refresh, Math.min(60000, Math.max(1000, Date.parse(result.photosExpireAt) - Date.now() - 60000)))
       }).catch(e => {
-        if (!controller.signal.aborted) setError(e.status === 404 ? 'Заявка по этой ссылке недоступна.' : 'Не удалось загрузить заявку.')
+        if (!controller.signal.aborted) {
+          setData(null)
+          setError(e.status === 404 ? 'Заявка по этой ссылке недоступна. Возможно, ссылка перевыпущена. Попросите у автосервиса новую ссылку.' : 'Не удалось загрузить заявку.')
+        }
       })
     return () => { controller.abort(); clearTimeout(timer) }
   }, [url, token, valid, revision, companyId, requestId])
@@ -119,6 +122,7 @@ export default function ClientTracking({ companyId, requestId }) {
         <div className="panel client-state">
           <p role={error ? 'alert' : 'status'}>{!valid ? 'Откройте полную секретную ссылку на заявку.' : error || 'Загружаем заявку…'}</p>
           {valid && error && <button className="secondary" onClick={refresh}>Повторить</button>}
+          <a href="/client/my-requests">Мои заявки</a>
         </div>
       ) : (
         <div className="client-layout">

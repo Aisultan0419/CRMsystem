@@ -47,4 +47,19 @@ public sealed class RequestsController(RequestService requests) : ControllerBase
         var request = await requests.GetAsync(companyId, id, ct);
         return request is null ? NotFound() : Ok(request);
     }
+
+    public sealed record ReissueLinkRequest([Required, StringLength(43, MinimumLength = 43)] string Version);
+
+    [Authorize(Roles = "Owner,Manager")]
+    [HttpPost("{id:guid}/client-link/reissue")]
+    public async Task<IActionResult> ReissueClientLink(Guid id, ReissueLinkRequest body, CancellationToken ct)
+    {
+        if (!TryGetCompany(out var companyId)) return Forbid();
+        try
+        {
+            var result = await requests.ReissueClientLinkAsync(companyId, id, body.Version, ct);
+            return result is null ? NotFound() : Ok(result);
+        }
+        catch (WorkflowError error) { return Problem(detail: error.Message, statusCode: error.Conflict ? 409 : 400); }
+    }
 }

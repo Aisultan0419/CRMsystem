@@ -98,16 +98,28 @@ try {
       const url = new URL(input, location.origin);
       if (!url.pathname.startsWith('/api/')) return realFetch(input, options);
       const p = url.pathname;
-      const user = {userId: '${request}', companyId: '${company}', role: 'Owner'};
+      const user = {userId: '${request}', companyId: '${company}', role: sessionStorage.staffRole || 'Owner'};
       let status = 200, data;
       if (p === '/api/auth/me') { status = sessionStorage.authError ? 503 : sessionStorage.staff ? 200 : 401; data = user; }
       else if (p === '/api/auth/login') { sessionStorage.staff = '1'; data = user; }
       else if (p === '/api/branches' || p === '/api/requests/branches') data = [{id:'${branch}',name:'Филиал',address:'Адрес'}];
       else if (p === '/api/requests') data = {items:[],totalCount:0,page:1,pageSize:20};
+      else if (p === '/api/requests/${request}') data = {id:'${request}',number:42,customerName:'Клиент',customerPhone:'Test',vehicleMake:'Test',vehicleModel:'Car',description:'Описание',branch:{id:'${branch}',name:'Филиал'},branchAddress:'Адрес',status:1,createdAt:new Date(),photos:[],clientLinkVersion:sessionStorage.linkVersion || 'initial'};
+      else if (p === '/api/requests/${request}/workflow') data = {status:1,assigned:[],bays:[],employees:[],events:[],holdsBay:false};
+      else if (p === '/api/requests/${request}/client-link/reissue') {
+        sessionStorage.reissueCalls = String(Number(sessionStorage.reissueCalls || 0) + 1);
+        if (sessionStorage.reissueError) { status = Number(sessionStorage.reissueError); data = {}; }
+        else {
+          await new Promise(resolve => setTimeout(resolve, 150));
+          sessionStorage.linkVersion = 'renewed';
+          data = {token:'${'B'.repeat(42)}A',version:'renewed'};
+        }
+      }
       else if (p === '/api/public/services/${company}') data = {name:'Компания',branches:[{id:'${branch}',name:'Филиал',address:'Адрес'}],maxPhotos:2,maxPhotoBytes:1000000};
       else if (p === '/api/public/services/${company}/requests') data = {id:'${request}',token:'${token}'};
       else if (p === '/api/public/services/${company}/requests/${request}') {
         if (options.headers?.Authorization !== 'Bearer ${token}') status = 401;
+        if (sessionStorage.revoked) status = 404;
         data = {company:'Компания',branch:{id:'${branch}',name:'Филиал',address:'Адрес'},number:42,vehicleMake:'Test',vehicleModel:'Car',status:1,history:[],photos:[],employees:[],photosExpireAt:new Date(Date.now()+1800000),createdAt:new Date()};
       } else data = {};
       return new Response(JSON.stringify(data), {status,headers:{'content-type':'application/json'}});
@@ -136,6 +148,47 @@ try {
   await manifest('client')
   assert(await ev(`document.body.innerText.includes('Филиал') && ${noStaffLinks}`))
   await goto('/client/my-requests', `document.body.innerText.includes('Заявка № 42')`)
+  await ev(`sessionStorage.staff = '1'; sessionStorage.staffRole = 'Manager'`)
+  const reissueButton = `[...document.querySelectorAll('button')].find(b => b.textContent.includes('Перевыпустить ссылку'))`
+  await goto('/staff/requests/' + request, `!!(${reissueButton})`)
+  await ev(`(${reissueButton}).click()`)
+  await wait(`!!document.querySelector('dialog[open] form')`)
+  assert(await ev(`document.querySelector('dialog').textContent.includes('Старая ссылка перестанет работать')`))
+  await ev(`document.querySelector('dialog .actions button').click()`)
+  assert.equal(await ev(`Number(sessionStorage.reissueCalls || 0)`), 0, 'cancel does not rotate link')
+  await ev(`(${reissueButton}).click()`)
+  await ev(`sessionStorage.reissueError = '409'; document.querySelector('dialog form').requestSubmit()`)
+  await wait(`document.querySelector('dialog [role=alert]')?.textContent.includes('обновите заявку')`)
+  await ev(`document.querySelector('dialog .actions button').click(); delete sessionStorage.reissueError`)
+  await ev(`(${reissueButton}).click()`)
+  await ev(`document.querySelector('dialog form').requestSubmit(); document.querySelector('dialog form').requestSubmit()`)
+  await wait(`document.querySelector('dialog button[type=submit]')?.textContent.includes('Перевыпускаем')`)
+  await wait(`!!document.querySelector('dialog textarea')`)
+  assert.equal(await ev(`Number(sessionStorage.reissueCalls)`), 2, 'one conflict and one successful submission')
+  assert.equal(await ev(`document.querySelector('dialog textarea').value`), origin + trackingLink.replace(token, 'B'.repeat(42) + 'A'))
+  await ev(`Object.defineProperty(navigator, 'clipboard', {configurable:true,value:{writeText:async () => {throw new Error('Denied')}}}); document.querySelector('dialog .actions button').click()`)
+  await wait(`document.querySelector('dialog').textContent.includes('скопируйте вручную')`)
+  await ev(`Object.defineProperty(navigator, 'clipboard', {configurable:true,value:{writeText:async text => {window.copiedLink = text}}}); document.querySelector('dialog .actions button').click()`)
+  await wait(`document.querySelector('dialog').textContent.includes('Ссылка скопирована')`)
+  assert.equal(await ev(`window.copiedLink`), origin + trackingLink.replace(token, 'B'.repeat(42) + 'A'))
+  for (const width of [390, 1440]) {
+    await send('Emulation.setDeviceMetricsOverride', {width,height:900,deviceScaleFactor:1,mobile:width===390})
+    assert(await ev(`document.documentElement.scrollWidth <= innerWidth && document.querySelector('dialog').scrollWidth <= document.querySelector('dialog').clientWidth`), 'link dialog has no overflow ' + width)
+    const shot = await send('Page.captureScreenshot', {format:'png'})
+    fs.mkdirSync('.tmp/client-link-shots', {recursive:true})
+    fs.writeFileSync('.tmp/client-link-shots/' + width + '.png', Buffer.from(shot.data, 'base64'))
+  }
+  for (const role of ['Technician', 'ServiceAdvisor']) {
+    await ev(`sessionStorage.staffRole = ${JSON.stringify(role)}`)
+    await goto('/staff/requests/' + request, `document.body.innerText.includes('Описание проблемы')`)
+    assert.equal(await ev(`!!(${reissueButton})`), false, 'button hidden for ' + role)
+  }
+  await ev(`sessionStorage.revoked = '1'`)
+  await goto(trackingLink, `document.body.innerText.includes('Попросите у автосервиса новую ссылку')`)
+  assert.equal(await ev(`!!document.querySelector('.client-record')`), false, 'revoked link hides request details')
+  await goto('/client/my-requests', `document.body.innerText.includes('ссылка неверна или перевыпущена')`)
+  console.log('PASS client link confirmation/cancel/conflict/loading/copy; role visibility; revoked saved links; 390/1440 layout')
+  await ev(`delete sessionStorage.revoked; delete sessionStorage.staffRole`)
   assert.equal(await ev(`document.querySelector('a[href*="/services/"]').getAttribute('href')`), trackingLink)
   await ev(`document.querySelector('button.danger').click()`)
   await wait(emptyList)

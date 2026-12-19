@@ -15,6 +15,9 @@ export function listRequests(query, signal) {
 }
 
 export const getRequest = (id, signal) => apiRequest('/api/requests/' + id, { signal })
+export const reissueClientLink = (id, version) => apiRequest('/api/requests/' + id + '/client-link/reissue', {
+  method: 'POST', body: JSON.stringify({ version }),
+})
 export const listRequestBranches = signal => apiRequest('/api/requests/branches', { signal })
 export const requestDate = value => new Date(value).toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })
 
